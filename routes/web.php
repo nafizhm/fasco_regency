@@ -126,6 +126,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('admin/pengajuan-tagihan/cetak-pdf', [\App\Http\Controllers\PengajuanTagihanController::class, 'pdf'])->name('pengajuan-tagihan.pdf');
     Route::get('admin/invoice-ipl/{id}/pdf', [\App\Http\Controllers\InvoiceIplController::class, 'pdf'])->name('invoice-ipl.pdf');
     Route::resource('admin/invoice-ipl', \App\Http\Controllers\InvoiceIplController::class);
+    Route::get('admin/rekap-kpr/pdf', [\App\Http\Controllers\RekapKprController::class, 'pdf'])->name('rekap-kpr.pdf');
     Route::resource('admin/rekap-kpr', \App\Http\Controllers\RekapKprController::class);
     Route::resource('admin/pengajuan-tagihan', \App\Http\Controllers\PengajuanTagihanController::class);
     require __DIR__.'/inventory.php';

@@ -32,6 +32,8 @@
                                             <th width="5%">No</th>
                                             <th>Tanggal Pembatalan</th>
                                             <th>Customer</th>
+                                            <th>Nama Cluster</th>
+                                            <th>Lokasi Unit</th>
                                             <th>No. Telp</th>
                                             <th>Keterangan</th>
                                             <th width="10%">Action</th>
@@ -275,6 +277,20 @@
                         name: 'customer.nama_lengkap',
                         orderable: false,
                         searchable: true
+                    },
+                    {
+                        data: 'nama_cluster',
+                        name: 'nama_cluster',
+                        orderable: false,
+                        searchable: true,
+                        render: $.fn.dataTable.render.text()
+                    },
+                    {
+                        data: 'lokasi_unit',
+                        name: 'lokasi_unit',
+                        orderable: false,
+                        searchable: true,
+                        render: $.fn.dataTable.render.text()
                     },
                     {
                         data: 'customer.no_telp',

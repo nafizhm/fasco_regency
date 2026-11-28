@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BankKPR;
 use App\Models\RekapKpr;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,22 @@ class RekapKprController extends Controller
     public function index(Request $request)
     {
         $this->authorizeInventory('rekap-kpr.index');
+
+        return view('admin.rekap_kpr.index', $this->reportData($request) + [
+            'banks' => $this->banks(), 'permissions' => $this->permissions(),
+        ]);
+    }
+
+    public function pdf(Request $request)
+    {
+        $this->authorizeInventory('rekap-kpr.index');
+
+        return Pdf::loadView('admin.rekap_kpr.pdf', $this->reportData($request))
+            ->setPaper('a4', 'landscape')->stream('rekap-kpr.pdf');
+    }
+
+    private function reportData(Request $request): array
+    {
         $filters = $request->validate(['bank' => 'nullable|string|max:100', 'q' => 'nullable|string|max:255']);
         $bank = isset($filters['bank']) ? mb_strtoupper(trim($filters['bank'])) : '';
         $q = trim($filters['q'] ?? '');
@@ -35,10 +52,9 @@ class RekapKprController extends Controller
                     $query->orWhere($field, 'like', '%'.$q.'%');
                 }
             }))->orderBy('id')->get()->groupBy('bank');
-        $banks = $this->banks();
         $groups = collect($bank ? [$bank] : RekapKpr::BANK)->merge($items->keys())->unique();
 
-        return view('admin.rekap_kpr.index', compact('items', 'banks', 'groups', 'bank', 'q') + ['permissions' => $this->permissions()]);
+        return compact('items', 'groups', 'bank', 'q');
     }
 
     public function create()

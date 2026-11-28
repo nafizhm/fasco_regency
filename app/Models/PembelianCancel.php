@@ -28,4 +28,9 @@ class PembelianCancel extends Model
     {
         return $this->belongsTo(Customer::class, 'id_customer');
     }
+
+    public function pengeluaran()
+    {
+        return $this->hasOne(Pengeluaran::class, 'id_pembelian_cancel');
+    }
 }

@@ -26,10 +26,12 @@ class PembelianCancelController extends Controller
         Carbon::setLocale('id');
 
         if ($request->ajax()) {
-            $data = PembelianCancel::with('customer.kavling')->orderByDesc('id');
+            $data = PembelianCancel::with('customer.kavling', 'customer.lokasi', 'pengeluaran')->orderByDesc('id');
 
             return DataTables::of($data)
                 ->addIndexColumn()
+                ->addColumn('nama_cluster', fn ($row) => $this->lokasiPembatalan($row)['cluster'])
+                ->addColumn('lokasi_unit', fn ($row) => $this->lokasiPembatalan($row)['unit'])
                 ->editColumn('tgl_batal', function ($row) {
                     return Carbon::parse($row->tgl_batal)->translatedFormat('d F Y');
                 })
@@ -80,6 +82,29 @@ class PembelianCancelController extends Controller
         $bankTujuanList = BankKPR::all();
 
         return view('admin.transaksi.pembelian_cancel.index', compact('permissions', 'customers', 'rekeningList', 'tanggalSekarang', 'bankTujuanList'));
+    }
+
+    private function lokasiPembatalan(PembelianCancel $row): array
+    {
+        // Unit customer dilepas saat cancel; catatan pengeluaran menyimpan lokasi asal.
+        $keterangan = $row->pengeluaran?->keterangan ?? '';
+        $prefix = 'Pembatalan Pembelian Unit ';
+
+        if (Str::startsWith($keterangan, $prefix) && Str::contains($keterangan, ' atas nama ')) {
+            $lokasi = Str::beforeLast(Str::after($keterangan, $prefix), ' atas nama ');
+
+            if (Str::contains($lokasi, ' - ')) {
+                return [
+                    'cluster' => Str::beforeLast($lokasi, ' - '),
+                    'unit' => Str::afterLast($lokasi, ' - '),
+                ];
+            }
+        }
+
+        return [
+            'cluster' => $row->customer?->lokasi?->nama_kavling ?? '-',
+            'unit' => $row->customer?->kavling?->kode_kavling ?? '-',
+        ];
     }
 
     public function store(Request $request)

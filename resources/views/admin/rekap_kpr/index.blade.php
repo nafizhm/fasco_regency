@@ -4,7 +4,10 @@
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap">
 <form method="GET" class="form-inline"><label for="bankFilter" class="mr-2">Bank</label><select id="bankFilter" name="bank" class="form-control mr-2"><option value="">Semua Bank</option>@foreach($banks as $name)<option value="{{ $name }}" @selected($bank===$name)>{{ $name }}</option>@endforeach</select><input class="form-control mr-2" name="q" aria-label="Cari data KPR" placeholder="Cari nama, blok, perumahan..." maxlength="255" value="{{ $q }}"><button class="btn btn-secondary">Tampilkan</button> <a class="btn btn-link" href="{{ route('rekap-kpr.index') }}">Reset</a></form>
-@if($permissions['tambah'] ?? false)<a href="{{ route('rekap-kpr.create') }}" class="btn btn-primary mt-2">Tambah Rekap KPR</a>@endif</div>
+<div class="d-flex align-items-center mt-2">
+@if($permissions['tambah'] ?? false)<a href="{{ route('rekap-kpr.create') }}" class="btn btn-primary mr-2">Tambah Rekap KPR</a>@endif
+<a class="btn btn-secondary" href="{{ route('rekap-kpr.pdf', ['bank' => $bank, 'q' => $q]) }}" target="_blank" rel="noopener"><i class="fas fa-file-pdf mr-1"></i> Cetak PDF</a>
+</div></div>
 <h2 class="text-center font-weight-bold mb-4">DATA USER KPR NAUFAL GROUP</h2>
 @foreach($groups as $group)
 <div class="table-responsive mb-4"><table class="table table-bordered rekap-kpr-table"><thead><tr><th colspan="9" class="bank-heading">USER KPR {{ $group }}</th></tr><tr><th style="width:40px">NO</th><th>USER</th><th>BLOK</th><th>BOOKING</th><th>ITJ</th><th>TGL MSK</th><th>KET</th><th>PERUMAHAN</th><th>AKSI</th></tr></thead><tbody>

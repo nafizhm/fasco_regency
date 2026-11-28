@@ -15,4 +15,4 @@
     </tr>
     @endforeach
 </table>
-<div class="signature"><p>Hormat Kami,</p><div style="height:65px"></div><u>{{ \App\Models\InvoiceIpl::PERUSAHAAN['penandatangan'] }}</u><br>{{ \App\Models\InvoiceIpl::PERUSAHAAN['jabatan'] }}</div>
+<div class="signature"><p>Hormat Kami,</p><div style="height:65px"></div>{{ \App\Models\InvoiceIpl::PERUSAHAAN['jabatan'] }}</div>
