@@ -36,6 +36,8 @@ class DashboardReceivableService
             }], 'nominal')
             ->get();
 
+        app(InstallmentReceivableService::class)->annotate($customers);
+
         // These two purchases belong to the same person, confirmed by the owner.
         $customers = $customers->groupBy(function ($customer) {
             if (in_array($customer->nama_lengkap, ['SHOFYAN SANTRIANSYAH', 'SHOFYAN'], true)) {
@@ -55,6 +57,8 @@ class DashboardReceivableService
                 $customer->total_bayar = $members->sum('total_bayar');
                 $customer->gabungan_unit = $members->map(fn ($member) => ($member->kavling?->nama_cluster ?? '-').' / Blok '.($member->kavling?->kode_kavling ?? '-'))->implode(' & ');
                 $customer->tanggal_jatuh_tempo = $members->pluck('tanggal_jatuh_tempo')->filter()->sort()->first();
+                $customer->jadwal_cicilan = $members->flatMap(fn ($member) => $member->jadwal_cicilan ?? [])->sortBy('jatuh_tempo')->values()->all();
+                $customer->sisa_jatuh_tempo = $members->sum('sisa_jatuh_tempo');
                 foreach (['piutangs' => 'tanggal_piutang', 'pemasukans' => 'tanggal'] as $relation => $date) {
                     if ($customer->relationLoaded($relation)) {
                         $customer->setRelation($relation, new \Illuminate\Database\Eloquent\Collection(

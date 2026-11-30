@@ -14,5 +14,5 @@
         @endif
     </small>
 @else
-    <span class="text-muted">Belum diatur</span>
+    <span class="text-muted">{{ $customer->jadwal_cicilan ? 'Jadwal tercatat sudah lunas; lengkapi cicilan berikutnya bila masih ada kewajiban.' : 'Belum diatur' }}</span>
 @endif

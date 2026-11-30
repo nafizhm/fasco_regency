@@ -13,6 +13,7 @@ class DashboardReceivableTest extends TestCase
     public function test_summary_uses_actual_unpaid_balances_of_active_customers(): void
     {
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        (require database_path('migrations/2026_11_30_030000_create_piutang_cicilan.php'))->up();
         Schema::create('customer', function (Blueprint $table) {
             $table->id();
             $table->integer('stt_arsip')->default(0);

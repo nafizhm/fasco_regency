@@ -112,3 +112,21 @@ Kolom `invoice_ipl.status_ipl` VARCHAR(50), default Lancar untuk data lama dan b
 ## 30 November 2026 - Keterangan Invoice IPL
 
 Kolom nullable `invoice_ipl.keterangan` TEXT melalui migrasi `2026_11_30_020000_add_keterangan_to_invoice_ipl`. Isian opsional maksimal 3000 karakter setelah Status pada form tambah/edit, ditampilkan di bawah badge status dalam kolom Keterangan daftar IPL. Keterangan per pembayaran tetap terpisah. SQL hosting tercatat dalam `database/sql/2026-11-20-session-changes.sql`.
+
+## 30 November 2026 - Jadwal cicilan piutang customer
+
+Migrasi `2026_11_30_030000_create_piutang_cicilan`: tabel `piutang_cicilan` (customer, tanggal jatuh tempo per cicilan, nominal bulat, keterangan/periode), `piutang_cicilan_alokasi` (cicilan, pemasukan, nominal alokasi). SQL hosting mandiri `database/sql/2026-11-30-piutang-cicilan.sql`, juga tercakup paket kumulatif 20 November. Pilih satu paket sesuai baseline.
+
+Halaman Jadwal Cicilan & Alokasi Pembayaran dari menu Pembayaran customer atau rincian dashboard; akses edit mengikuti `pembayaran.index`. Alokasi harus dari customer yang sama, bukan pencairan KPR/biaya ganti nama, dan tidak boleh melebihi pembayaran atau cicilan. Pembayaran di muka dapat melunasi periode mendatang; pembayaran parsial dan tunggakan tetap tampil. Dashboard jatuh tempo/notifikasi/PDF mengikuti cicilan belum lunas; daftar semua sisa piutang tetap memuat saldo keseluruhan. Pembayaran dihapus/dikurangi/dipindah customer atau berubah menjadi kategori yang dikecualikan tidak lagi melunasi cicilan secara berlebihan. Transaksi bertanggal masa depan baru dihitung pada tanggalnya.
+
+Tidak melakukan tebakan jadwal dari keterangan DP maupun memindahkan tanggal jatuh tempo customer secara permanen. Data tanpa jadwal menggunakan aturan lama. Setelah deploy, isi jadwal cicilan berikutnya dan alokasikan pembayaran yang sudah ada sesuai kesepakatan customer; penerimaan uang tidak dicatat ulang.
+
+Data awal berdasarkan konfirmasi pengguna: Supriyadi Rp5.700.000 tanggal 30, Aden Rp20.000.000 tanggal 27, Maria Rp1.000.000 tanggal 30. SQL `2026-11-30-piutang-cicilan-data.sql` mengalokasikan pembayaran terakhir November ke cicilan November dan membuat cicilan bulanan berikutnya sampai saldo tersisa tertutup, cicilan terakhir disesuaikan sisa saldo. Terakhir bulan pendek memakai hari terakhir bulan. Patch aman diulang, melewati customer yang sudah punya jadwal atau saldo/pembayaran berbeda dari snapshot lokal. Juga ditambahkan ke paket kumulatif 20 November. Customer lain perlu diatur sesuai kesepakatan; tidak dibuatkan jadwal otomatis dari riwayat DP.
+
+Form Tambah Pembayaran menyediakan pilihan Alokasi Cicilan. Jika dipilih, pembayaran baru langsung dialokasikan maksimal sisa cicilan tersebut dalam transaksi yang sama. Kelebihan pembayaran dapat dialokasikan ke periode lain melalui halaman jadwal. Pembayaran lama dapat dialokasikan tanpa mencatat ulang pemasukan.
+
+## 30 November 2026 - Pilihan periode cicilan pada pembayaran dan paket SQL sesi
+
+Isian Periode Cicilan pada Tambah Pembayaran menampilkan bulan/tahun, sisa kewajiban, dan jatuh tempo. Bisa memilih beberapa periode; nominal dibagi mulai dari tanggal jatuh tempo paling awal. Pembayaran sebagian terakumulasi pada periode yang sama. Periode teralokasi penuh tidak ditawarkan lagi. Periode ditampilkan di riwayat pembayaran. Booking/admin/pembayaran tanpa periode tetap dapat disimpan. Alokasi pembayaran yang dihapus/dikoreksi dihitung ulang saat membaca pilihan periode; pembayaran masa depan tetap dicadangkan pada pilihan, tetapi belum melunasi dashboard sebelum tanggal pembayaran. Tidak ada kolom periode tambahan: bulan/tahun mengikuti jatuh tempo jadwal yang direferensikan oleh alokasi.
+
+Paket lengkap khusus perubahan sesi ini: `database/sql/2026-11-30-session-changes.sql`. Mencakup bukti bayar/status/keterangan Invoice IPL, dua tabel cicilan/alokasi, dan data jadwal Supriyadi/Aden/Maria yang telah dikonfirmasi. Prasyarat tabel Invoice IPL dan modul pembayaran/piutang sebelumnya sudah tersedia. Seluruh SQL ini juga ada pada paket kumulatif `2026-11-20-session-changes.sql`; pilih paket sesuai baseline. Penyesuaian Periode Cicilan, badge/tata letak daftar, dan pembatasan status Pengajuan Tagihan master/nita memerlukan deploy kode, tanpa SQL tambahan.

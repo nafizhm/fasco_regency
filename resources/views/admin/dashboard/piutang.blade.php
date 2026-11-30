@@ -17,6 +17,7 @@
                         <p class="mb-1 text-danger">Hanya piutang yang jatuh tempo hari ini dan sebelumnya (sampai {{ now('Asia/Jakarta')->format('d-m-Y') }}). Total nominal di atas sesuai data yang ditampilkan.</p>
                     @endif
                     <small class="text-muted">Pembayaran biaya ganti nama tidak diperhitungkan sebagai pembayaran piutang.</small>
+                    <div class="mt-2"><a class="btn btn-outline-primary btn-sm" href="{{ route('dashboard.piutang', ['jatuh_tempo' => 1]) }}">Piutang Jatuh Tempo</a> <a class="btn btn-outline-secondary btn-sm" href="{{ route('dashboard.piutang') }}">Semua Sisa Piutang</a></div>
                 </div>
             </div>
             <div class="card">
@@ -74,6 +75,12 @@
         <h5>{{ $customer->nama_lengkap }} <small>{{ $customer->kode_customer }}</small></h5>
         <p>{{ $customer->gabungan_unit ?? (($customer->lokasi->nama_kavling ?? '-').' / '.($customer->kavling->kode_kavling ?? '-')) }}</p>
         <p>Jatuh Tempo:<br>@include('admin.dashboard.receivable-due-date')</p>
+        <a class="btn btn-outline-primary btn-sm mb-3" href="{{ route('receivable-schedule.edit', $customer->id) }}">Jadwal Cicilan &amp; Alokasi Pembayaran</a>
+        @if($customer->jadwal_cicilan)
+        <h6>Jadwal Cicilan</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Jatuh tempo</th><th>Keterangan</th><th>Nominal</th><th>Terbayar</th><th>Sisa cicilan</th></tr></thead><tbody>
+        @foreach($customer->jadwal_cicilan as $cicilan)<tr><td>{{ \Carbon\Carbon::parse($cicilan['jatuh_tempo'])->format('d-m-Y') }}</td><td>{{ $cicilan['keterangan'] }}</td>@foreach(['nominal','terbayar','sisa'] as $field)<td class="text-nowrap">Rp {{ number_format($cicilan[$field],0,',','.') }}</td>@endforeach</tr>@endforeach
+        </tbody></table></div>
+        @endif
         <div class="row mb-3">
             <div class="col-md-4">Total Tagihan<strong class="d-block">Rp {{ number_format($customer->total_tagihan, 0, ',', '.') }}</strong></div>
             <div class="col-md-4">Total Pembayaran<strong class="d-block">Rp {{ number_format($customer->total_bayar ?? 0, 0, ',', '.') }}</strong></div>

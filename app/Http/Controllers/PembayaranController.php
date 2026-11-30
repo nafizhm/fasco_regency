@@ -701,7 +701,9 @@ class PembayaranController extends Controller
         $jumlahBayar = $this->getJumlahBayarCustomer($id);
         $sisaBayar = $this->getSisaBayarCustomer($id);
 
+        $jadwalCicilan = app(\App\Services\InstallmentReceivableService::class)->periods($id)->where('sisa', '>', 0)->values();
         return view('admin.pembayaran.detail', compact(
+            'jadwalCicilan',
             'sp3k',
             'plafonSp3k',
             'akadSelesai',
@@ -955,6 +957,9 @@ class PembayaranController extends Controller
             $bankIds = KategoriTransaksi::where('kategori', 'Pencairan KPR')->pluck('id')->all();
             $data = $data->filter(fn ($payment) => ($request->input('sumber') === 'bank')
                 === in_array($payment->id_kategori_transaksi, $bankIds))->values();
+            $periods = DB::table('piutang_cicilan_alokasi as a')->join('piutang_cicilan as c', 'c.id', '=', 'a.id_cicilan')
+                ->where('c.id_customer', $id)->whereIn('a.id_pemasukan', $data->pluck('id'))
+                ->orderBy('c.jatuh_tempo')->get(['a.id_pemasukan', 'c.jatuh_tempo'])->groupBy('id_pemasukan');
             foreach ($data as $item) {
                 $deleteUrl              = route('pembayaran.delete-pemasukan', $item->id);
                 $editUrl                = route('pembayaran.edit-pemasukan', $item->id);
@@ -969,6 +974,9 @@ class PembayaranController extends Controller
                         . number_format($item->plafon_sp3k, 0, ',', '.') . '</div>';
                 }
                 if ($item->persentase_termin !== null) $item->tanggal .= '<div class="text-muted small">Termin ' . e((float) $item->persentase_termin) . '%</div>';
+                foreach ($periods->get($item->id, collect())->pluck('jatuh_tempo')->map(fn ($date) => Carbon::parse($date)->locale('id')->translatedFormat('F Y'))->unique() as $period) {
+                    $item->tanggal .= '<div class="mt-1"><span class="badge badge-info">Periode: '.e($period).'</span></div>';
+                }
                 $item->kategori         = $item->kategori->kategori ?? '-';
                 $item->jumlah_formatted = '
                     <div class="d-flex justify-content-between">
@@ -1020,6 +1028,9 @@ class PembayaranController extends Controller
     {
         $rules = [
             'tanggal_pembayaran'    => 'required|date',
+            'id_cicilan' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('piutang_cicilan', 'id')->where('id_customer', $id)],
+            'periode_cicilan' => 'nullable|array|max:100',
+            'periode_cicilan.*' => ['required', 'integer', 'distinct', \Illuminate\Validation\Rule::exists('piutang_cicilan', 'id')->where('id_customer', $id)],
             'gunakan_ttd'           => 'nullable|boolean',
             'tampilkan_kwitansi'    => 'nullable|boolean',
             'id_kategori_transaksi' => ['required', 'integer', \Illuminate\Validation\Rule::exists('kategori_transaksi', 'id')->where('jenis_kategori', 'PEMASUKAN')],
@@ -1085,6 +1096,26 @@ class PembayaranController extends Controller
 
             $this->logCreate('Detail Pembayaran', $pemasukan->id);
 
+            if ($request->filled('periode_cicilan')) {
+                $service = app(\App\Services\InstallmentReceivableService::class);
+                $selected = DB::table('piutang_cicilan')->where('id_customer', $id)->whereIn('id', $request->input('periode_cicilan'))->orderBy('jatuh_tempo')->orderBy('id')->lockForUpdate()->get();
+                if ($selected->count() !== count($request->input('periode_cicilan'))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['periode_cicilan' => 'Jadwal telah berubah. Muat ulang halaman dan pilih kembali periode.']);
+                }
+                $remaining = (int) $pemasukan->nominal;
+                foreach ($selected as $period) {
+                    if ($remaining < 1) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['periode_cicilan' => 'Nominal pembayaran habis sebelum seluruh periode terpilih mendapat alokasi. Kurangi periode yang dipilih.']);
+                    }
+                    $remaining -= $service->allocatePayment($pemasukan, $period->id, 'periode_cicilan');
+                }
+                if ($remaining > 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['periode_cicilan' => 'Nominal pembayaran melebihi sisa seluruh periode terpilih. Tambahkan periode atau sesuaikan nominal.']);
+                }
+            } elseif ($request->filled('id_cicilan')) {
+                app(\App\Services\InstallmentReceivableService::class)->allocatePayment($pemasukan, (int) $request->id_cicilan);
+            }
+
             if ($request->id_kategori_transaksi == 5 && !Piutang::where('id_customer', $id)->where('status', 1)->exists()) {
                 $cust->update(['id_status_progres' => 8]);
             }
@@ -1093,10 +1124,12 @@ class PembayaranController extends Controller
             $jumlahBayar  = $this->getJumlahBayarCustomer($id);
             $sisaBayar    = $this->getSisaBayarCustomer($id);
 
+            $availablePeriods = $request->filled('periode_cicilan') ? app(\App\Services\InstallmentReceivableService::class)->periods($id)->where('sisa', '>', 0)->values() : null;
             DB::commit();
 
             return response()->json([
                 'success'       => true,
+                'periode_cicilan' => $availablePeriods,
                 'jumlah_bayar'  => number_format($jumlahBayar, 0, ',', '.'),
                 'total_tagihan' => number_format($totalTagihan, 0, ',', '.'),
                 'sisa_bayar'    => number_format($sisaBayar, 0, ',', '.'),
@@ -1107,8 +1140,9 @@ class PembayaranController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal menambahkan pemasukan',
-            ], 500);
+                'message' => $e instanceof \Illuminate\Validation\ValidationException ? $e->getMessage() : 'Gagal menambahkan pemasukan',
+                'errors' => $e instanceof \Illuminate\Validation\ValidationException ? $e->errors() : [],
+            ], $e instanceof \Illuminate\Validation\ValidationException ? 422 : 500);
         }
     }
 

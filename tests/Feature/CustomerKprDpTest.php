@@ -16,6 +16,7 @@ class CustomerKprDpTest extends CustomerReceivableTest
     protected function setUp(): void
     {
         parent::setUp();
+        (require database_path('migrations/2026_11_30_030000_create_piutang_cicilan.php'))->up();
         Schema::table('piutang', fn (Blueprint $t) => $t->string('jenis_piutang')->nullable());
         Schema::table('pemasukan', fn (Blueprint $t) => $t->integer('id_kategori_transaksi')->default(1));
         Schema::create('kategori_transaksi', function (Blueprint $t) { $t->id(); $t->string('kategori'); });

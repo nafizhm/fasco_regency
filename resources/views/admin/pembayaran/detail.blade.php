@@ -69,7 +69,8 @@
                                                 <button type="submit" class="btn btn-success" title="Simpan tanggal jatuh tempo" aria-label="Simpan tanggal jatuh tempo"><i class="fa fa-check"></i></button>
                                             </div>
                                         </div>
-                                        <small id="jatuh-tempo-status" role="status" class="text-muted">Pilih tanggal lalu klik centang untuk menyimpan.</small>
+                                        <small id="jatuh-tempo-status" role="status" class="text-muted">Pilih tanggal lalu klik centang untuk menyimpan. Jika ada jadwal cicilan, dashboard memakai cicilan yang belum lunas.</small>
+                                        <a class="btn btn-outline-primary btn-sm mt-2" href="{{ route('receivable-schedule.edit', $customer->id) }}">Jadwal Cicilan &amp; Alokasi Pembayaran</a>
                                 </div>
                             </form>
                             <div class="form-group row">
@@ -480,6 +481,10 @@
                         </div>
 
                         <div class="form-group row">
+                            <label class="col-sm-3 col-form-label" for="periode_cicilan">Periode cicilan</label>
+                            <div class="col-sm-9"><select id="periode_cicilan" name="periode_cicilan[]" class="form-control" multiple aria-describedby="periode-cicilan-help">@foreach($jadwalCicilan ?? [] as $cicilan)<option value="{{ $cicilan->id }}">{{ $cicilan->periode }} — sisa Rp {{ number_format($cicilan->sisa,0,',','.') }} — JT {{ \Carbon\Carbon::parse($cicilan->jatuh_tempo)->format('d-m-Y') }}{{ $cicilan->keterangan ? ' — '.$cicilan->keterangan : '' }}</option>@endforeach</select><small id="periode-cicilan-help" class="text-muted">Pilih bulan dan tahun cicilan yang dibayar. Bisa beberapa periode; pembayaran dibagi dari jatuh tempo paling awal. Pembayaran sebagian tetap menyisakan tagihan. Kosongkan untuk booking, admin, atau pembayaran tanpa periode cicilan.</small><div class="small mt-1"><a href="{{ route('receivable-schedule.edit', $customer->id) }}">Atur jadwal / periode cicilan</a></div></div>
+                        </div>
+                        <div class="form-group row">
                             <label class="col-sm-3 col-form-label">Rekening</label>
                             <div class="col-sm-4">
                                 <select name="id_bank" id="id_bank" class="form-control select-rekening">
@@ -834,6 +839,7 @@
                 theme: "bootstrap4",
                 placeholder: "Pilih Tagihan",
             });
+            $('#periode_cicilan').select2({theme:'bootstrap4',placeholder:'Pilih periode cicilan (opsional)',width:'100%',dropdownParent:$('#modalPemasukan')});
             $('.select-metode-bayar').select2({
                 theme: "bootstrap4",
                 placeholder: "Pilih Metode Bayar",
@@ -1303,6 +1309,7 @@
 
         $('#modalPemasukan').on('hidden.bs.modal', function() {
             $('#formPemasukan')[0].reset();
+            $('#periode_cicilan').val(null).trigger('change');
             $('.select-kategori-transaksi').val('').trigger('change');
             $('.select-tagihan').val('').trigger('change');
             $('.select-metode-bayar').val('').trigger('change');
@@ -1472,6 +1479,15 @@
                         $('#modalPemasukan').modal('hide');
                         audio.play();
                         let msg = "Pemasukan berhasil ditambahkan!";
+                        if (response.periode_cicilan !== null && response.periode_cicilan !== undefined) {
+                            const select = document.getElementById('periode_cicilan');
+                            select.replaceChildren();
+                            response.periode_cicilan.forEach(period => {
+                                const label = period.periode + ' — sisa Rp ' + new Intl.NumberFormat('id-ID').format(period.sisa) + ' — JT ' + period.jatuh_tempo.split('-').reverse().join('-') + (period.keterangan ? ' — ' + period.keterangan : '');
+                                select.add(new Option(label, period.id));
+                            });
+                            $(select).val(null).trigger('change');
+                        }
                         toastr.success(msg, "BERHASIL", {
                             progressBar: true,
                             timeOut: 3500,

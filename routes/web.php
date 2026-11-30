@@ -164,6 +164,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('admin/laporan/detail', [\App\Http\Controllers\LaporanController::class, 'detail'])->name('laporan.detail');
     Route::get('admin/laporan/excel', [\App\Http\Controllers\LaporanController::class, 'excel'])->name('laporan.excel');
 
+    Route::get('admin/piutang/{id}/jadwal', [\App\Http\Controllers\ReceivableScheduleController::class, 'edit'])->name('receivable-schedule.edit');
+    Route::put('admin/piutang/{id}/jadwal', [\App\Http\Controllers\ReceivableScheduleController::class, 'update'])->name('receivable-schedule.update');
     Route::get('admin/beranda', [BerandaController::class, 'index'])->name('beranda.index');
     Route::post('admin/prioritas-pekerjaan', [\App\Http\Controllers\WorkPriorityController::class, 'store'])->name('work-priorities.store');
     Route::post('admin/delegasi-pekerjaan', [\App\Http\Controllers\WorkPriorityController::class, 'storeDelegation'])->name('work-delegations.store');
