@@ -50,11 +50,48 @@ class InvoiceIplTest extends TestCase
             $t->integer('stt_aktif');
         });
         (require database_path('migrations/2026_11_28_010000_create_invoice_ipl.php'))->up();
+        (require database_path('migrations/2026_11_30_000000_add_bukti_bayar_to_invoice_ipl_pembayaran.php'))->up();
+        (require database_path('migrations/2026_11_30_010000_add_status_ipl_to_invoice_ipl.php'))->up();
+        (require database_path('migrations/2026_11_30_020000_add_keterangan_to_invoice_ipl.php'))->up();
         $user = new User;
         $user->id = 1;
         $user->username = 'nita';
         $this->actingAs($user);
         Storage::fake('local');
+    }
+
+    public function test_manual_status_is_saved_validated_and_shown_as_badge(): void
+    {
+        $this->post(route('invoice-ipl.store'), $this->payload())->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('Lancar', InvoiceIpl::firstOrFail()->status_ipl);
+        foreach (InvoiceIpl::STATUS_IPL as $status => $color) {
+            $input = $this->payload();
+            $input['status_ipl'] = $status;
+            $this->put(route('invoice-ipl.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertSame($status, InvoiceIpl::firstOrFail()->status_ipl);
+            $this->get(route('invoice-ipl.index'))->assertOk()->assertSee('badge badge-'.$color, false)->assertSee($status);
+            $this->get(route('invoice-ipl.edit', 1))->assertOk()->assertSee('value="'.$status.'" selected', false);
+        }
+        $input['status_ipl'] = 'Tidak valid';
+        $this->putJson(route('invoice-ipl.update', 1), $input)->assertUnprocessable()->assertJsonValidationErrors('status_ipl');
+    }
+
+    public function test_invoice_notes_are_saved_displayed_and_can_be_cleared(): void
+    {
+        $input = $this->payload();
+        $input['keterangan'] = "Janji bayar bulan depan\nHubungi penghuni";
+        $this->post(route('invoice-ipl.store'), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame($input['keterangan'], InvoiceIpl::firstOrFail()->keterangan);
+        $this->get(route('invoice-ipl.index'))->assertOk()->assertSee($input['keterangan']);
+        $this->get(route('invoice-ipl.edit', 1))->assertOk()->assertSee($input['keterangan']);
+        $input['keterangan'] = '<script>alert(1)</script>';
+        $this->put(route('invoice-ipl.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $this->get(route('invoice-ipl.index'))->assertOk()->assertSee($input['keterangan'])->assertDontSee($input['keterangan'], false);
+        $input['keterangan'] = str_repeat('a', 3001);
+        $this->putJson(route('invoice-ipl.update', 1), $input)->assertUnprocessable()->assertJsonValidationErrors('keterangan');
+        $input['keterangan'] = '';
+        $this->put(route('invoice-ipl.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertNull(InvoiceIpl::firstOrFail()->keterangan);
     }
 
     private function payload(): array
@@ -93,6 +130,61 @@ class InvoiceIplTest extends TestCase
         $this->assertDatabaseCount('invoice_ipl_pembayaran', 0);
         $this->delete(route('invoice-ipl.destroy', 1))->assertRedirect();
         $this->assertDatabaseCount('invoice_ipl', 0);
+    }
+
+    public function test_payment_proof_upload_preserve_replace_and_remove(): void
+    {
+        $input = $this->payload();
+        $input['pembayaran'][0]['bukti_bayar'] = \Illuminate\Http\UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf');
+        $this->post(route('invoice-ipl.store'), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $payment = InvoiceIpl::firstOrFail()->pembayaran()->first();
+        $path = $payment->bukti_bayar;
+        Storage::disk('local')->assertExists($path);
+        $this->get(route('invoice-ipl.bukti', [1, $payment->id]))->assertOk();
+        $this->get(route('invoice-ipl.bukti', [999, $payment->id]))->assertNotFound();
+        $input = $this->payload();
+        $input['pembayaran'][0]['id'] = $payment->id;
+        $this->put(route('invoice-ipl.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $payment = InvoiceIpl::firstOrFail()->pembayaran()->first();
+        $this->assertSame($path, $payment->bukti_bayar);
+        $input['pembayaran'][0]['id'] = $payment->id;
+        $input['pembayaran'][0]['bukti_bayar'] = \Illuminate\Http\UploadedFile::fake()->create('baru.pdf', 10, 'application/pdf');
+        $this->put(route('invoice-ipl.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+        Storage::disk('local')->assertMissing($path);
+        $path = InvoiceIpl::firstOrFail()->pembayaran()->first()->bukti_bayar;
+        Storage::disk('local')->assertExists($path);
+        DB::table('hak_akses')->update(['edit' => 0]);
+        $this->get(route('invoice-ipl.bukti', [1, InvoiceIpl::firstOrFail()->pembayaran()->first()->id]))->assertForbidden();
+        $this->delete(route('invoice-ipl.destroy', 1))->assertRedirect();
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_payment_proof_rejects_invalid_files(): void
+    {
+        foreach ([['bad.txt', 10, 'text/plain'], ['large.pdf', 5121, 'application/pdf']] as [$name, $size, $mime]) {
+            $input = $this->payload();
+            $input['pembayaran'][0]['bukti_bayar'] = \Illuminate\Http\UploadedFile::fake()->create($name, $size, $mime);
+            $this->post(route('invoice-ipl.store'), $input)->assertSessionHasErrors('pembayaran.0.bukti_bayar');
+        }
+    }
+
+    public function test_payment_proof_can_be_deleted_without_deleting_payment(): void
+    {
+        $input = $this->payload();
+        $input['pembayaran'][0]['bukti_bayar'] = \Illuminate\Http\UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf');
+        $this->post(route('invoice-ipl.store'), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $payment = InvoiceIpl::firstOrFail()->pembayaran()->first();
+        $path = $payment->bukti_bayar;
+        $this->get(route('invoice-ipl.edit', 1))->assertOk()->assertSee('>View</a>', false)->assertSee('>Delete</button>', false);
+        $input = $this->payload();
+        $input['pembayaran'][0]['id'] = $payment->id;
+        $input['pembayaran'][0]['hapus_bukti'] = '1';
+        $this->put(route('invoice-ipl.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('invoice_ipl_pembayaran', 2);
+        $payment = InvoiceIpl::firstOrFail()->pembayaran()->first();
+        $this->assertNull($payment->bukti_bayar);
+        Storage::disk('local')->assertMissing($path);
+        $this->get(route('invoice-ipl.bukti', [1, $payment->id]))->assertNotFound();
     }
 
     public function test_company_details_are_fixed_and_not_form_fields(): void

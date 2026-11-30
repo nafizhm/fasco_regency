@@ -2,6 +2,8 @@
     $locations = \App\Models\PengajuanTagihan::LOKASI;
     $line = $line ?? ($data->exists && !request()->boolean('baru') ? $data->detail->first() : null);
     $values = old('detail.0', $line?->toArray() ?? []);
+    $allowedStatuses = \App\Models\PengajuanTagihan::allowedStatuses(auth()->user()?->username);
+    $currentStatus = $data->exists ? $data->status : null;
 @endphp
 <div class="modal-header">
     <h5 class="modal-title">{{ $data->exists ? ($line ? 'Edit' : 'Tambah Tagihan pada') : 'Tambah' }} Pengajuan Tagihan</h5>
@@ -15,7 +17,7 @@
         <input type="hidden" name="detail[0][id]" value="{{ $values['id'] ?? '' }}">
         <div class="form-group row"><label for="ptNomor" class="col-sm-4 col-form-label">Nomor pengajuan</label><div class="col-sm-8"><input id="ptNomor" name="nomor" class="form-control" maxlength="100" required value="{{ old('nomor', $data->nomor) }}"></div></div>
         <div class="form-group row"><label for="ptTanggal" class="col-sm-4 col-form-label">Tanggal pengajuan</label><div class="col-sm-8"><input id="ptTanggal" type="date" name="tanggal" class="form-control" required value="{{ old('tanggal', $data->tanggal) }}"></div></div>
-        <div class="form-group row"><label for="ptStatus" class="col-sm-4 col-form-label">Status pengajuan</label><div class="col-sm-8"><select id="ptStatus" name="status" class="form-control">@foreach(\App\Models\PengajuanTagihan::STATUS as $status)<option @selected(old('status', $data->status) === $status)>{{ $status }}</option>@endforeach</select></div></div>
+        <div class="form-group row"><label for="ptStatus" class="col-sm-4 col-form-label">Status pengajuan</label><div class="col-sm-8"><select id="ptStatus" name="status" class="form-control">@foreach(\App\Models\PengajuanTagihan::STATUS as $status)@if(in_array($status, $allowedStatuses, true) || $status === $currentStatus)<option @selected(old('status', $data->status) === $status)>{{ $status }}</option>@endif @endforeach</select></div></div>
         <div class="form-group row"><label for="ptKeterangan" class="col-sm-4 col-form-label">Keterangan pengajuan</label><div class="col-sm-8"><textarea id="ptKeterangan" class="form-control" name="keterangan" maxlength="5000">{{ old('keterangan', $data->keterangan) }}</textarea></div></div>
         <hr>
         <div class="form-group row"><label for="ptNota" class="col-sm-4 col-form-label">Tanggal nota maksimal</label><div class="col-sm-8"><input id="ptNota" type="date" name="detail[0][tanggal_nota_max]" class="form-control" value="{{ $values['tanggal_nota_max'] ?? '' }}"></div></div>

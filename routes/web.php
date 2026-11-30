@@ -125,6 +125,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('admin/pengajuan-tagihan/{id}/lampiran/{line}', [\App\Http\Controllers\PengajuanTagihanController::class, 'attachment'])->name('pengajuan-tagihan.attachment');
     Route::post('admin/pengajuan-tagihan/cetak-pdf', [\App\Http\Controllers\PengajuanTagihanController::class, 'pdf'])->name('pengajuan-tagihan.pdf');
     Route::get('admin/invoice-ipl/{id}/pdf', [\App\Http\Controllers\InvoiceIplController::class, 'pdf'])->name('invoice-ipl.pdf');
+    Route::get('admin/invoice-ipl/{id}/bukti/{payment}', [\App\Http\Controllers\InvoiceIplController::class, 'bukti'])->name('invoice-ipl.bukti');
     Route::resource('admin/invoice-ipl', \App\Http\Controllers\InvoiceIplController::class);
     Route::get('admin/rekap-kpr/pdf', [\App\Http\Controllers\RekapKprController::class, 'pdf'])->name('rekap-kpr.pdf');
     Route::resource('admin/rekap-kpr', \App\Http\Controllers\RekapKprController::class);

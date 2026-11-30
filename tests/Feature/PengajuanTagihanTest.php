@@ -58,6 +58,44 @@ class PengajuanTagihanTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_status_changes_are_restricted_to_master_and_nita(): void
+    {
+        $input = $this->payload();
+        foreach (['Disetujui', 'Ditolak'] as $status) {
+            $input['status'] = $status;
+            $this->postJson(route('pengajuan-tagihan.store'), $input)->assertForbidden();
+        }
+        $input = $this->payload();
+        $this->post(route('pengajuan-tagihan.store'), $input)->assertRedirect();
+        $this->get(route('pengajuan-tagihan.edit', 1))->assertOk()->assertDontSee('<option >Disetujui</option>', false);
+        $input['status'] = 'Disetujui';
+        $this->putJson(route('pengajuan-tagihan.update', 1), $input)->assertForbidden();
+        $this->assertSame('Diajukan', PengajuanTagihan::first()->status);
+        $user = new User;
+        $user->id = 1;
+        $user->username = 'MASTER';
+        $this->actingAs($user);
+        foreach (['Disetujui', 'Ditolak'] as $status) {
+            $input['status'] = $status;
+            $this->put(route('pengajuan-tagihan.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertSame($status, PengajuanTagihan::first()->status);
+        }
+        foreach (['Draft', 'Diajukan', 'Dibayar'] as $status) {
+            $input['status'] = $status;
+            $this->putJson(route('pengajuan-tagihan.update', 1), $input)->assertForbidden();
+        }
+        $user->username = 'other';
+        $this->actingAs($user);
+        $this->putJson(route('pengajuan-tagihan.update', 1), $input)->assertForbidden();
+        $user->username = 'nita';
+        $this->actingAs($user);
+        $input['status'] = 'Ditolak';
+        $input['keterangan'] = 'Edit tanpa mengganti status';
+        $this->put(route('pengajuan-tagihan.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+        $input['status'] = 'Dibayar';
+        $this->put(route('pengajuan-tagihan.update', 1), $input)->assertSessionHasNoErrors()->assertRedirect();
+    }
+
     private function payload(): array
     {
         return ['nomor' => 'PT-TEST', 'tanggal' => '2026-11-28', 'status' => 'Diajukan', 'detail' => [
@@ -81,7 +119,7 @@ class PengajuanTagihanTest extends TestCase
         $this->get(route('pengajuan-tagihan.show', 1))->assertOk()->assertSee('21.329.000');
         $this->get(route('pengajuan-tagihan.edit', 1))->assertOk()->assertSee('nota.pdf');
         $input = $this->payload();
-        $input['status'] = 'Disetujui';
+        $input['status'] = 'Dibayar';
         $input['detail'] = [$input['detail'][0]];
         $input['detail'][0]['id'] = $line->id;
         $this->put(route('pengajuan-tagihan.update', 1), $input)->assertRedirect();

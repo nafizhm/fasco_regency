@@ -1,6 +1,7 @@
 @extends('admin.layout_admin')
 @section('content')
 @php($locations = \App\Models\PengajuanTagihan::LOKASI)
+@php($statusColors = ['Draft'=>'secondary', 'Diajukan'=>'info', 'Disetujui'=>'success', 'Ditolak'=>'danger', 'Dibayar'=>'primary'])
 <div class="content-wrapper"><section class="content pt-3"><div class="container-fluid"><div class="card">
     <div class="card-header"><h3 class="card-title">Pengajuan Tagihan</h3></div>
     <div class="card-body">
@@ -10,14 +11,13 @@
             <div class="col-sm-8 text-sm-right mt-2">@if($permissions['tambah'] ?? false)<a class="btn btn-primary open-tagihan" href="{{ route('pengajuan-tagihan.create') }}">Tambah Pengajuan</a>@endif <button type="button" id="printTagihan" class="btn btn-secondary"><i class="fas fa-print"></i> Cetak PDF</button></div>
         </div>
         <table id="tagihanTable" class="table table-bordered table-striped w-100">
-            <thead><tr><th>Nomor / Tanggal pengajuan</th><th>Status</th><th>Nama</th><th>Uraian</th>@foreach($locations as $label)<th>{{ $label }} (Rp)</th>@endforeach<th>Total (Rp)</th><th>No rekening</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Nomor / Tanggal pengajuan</th><th>Nama</th><th>Uraian</th>@foreach($locations as $label)<th>{{ $label }} (Rp)</th>@endforeach<th>Total (Rp)</th><th>No rekening</th><th>Aksi</th></tr></thead>
             <tbody>
             @foreach($items as $item)
                 @foreach($item->detail as $line)
-                <tr data-line-id="{{ $line->id }}">
+                <tr data-line-id="{{ $line->id }}" data-status="{{ $item->status }}">
                     <td data-order="{{ $item->tanggal }}"><strong>{{ $item->nomor }}</strong><br><small class="text-muted">{{ \Carbon\Carbon::parse($item->tanggal)->format('d-m-Y') }}</small></td>
-                    <td>{{ $item->status }}</td>
-                    <td>{{ $line->nama }}</td><td style="white-space:pre-line;min-width:180px">{{ $line->uraian }}</td>
+                    <td><div>{{ $line->nama }}</div><span class="badge badge-{{ $statusColors[$item->status] ?? 'secondary' }} mt-1" style="font-size:11px">{{ $item->status }}</span></td><td style="white-space:pre-line;min-width:180px">{{ $line->uraian }}</td>
                     @foreach($locations as $key => $label)<td class="text-right text-nowrap" data-order="{{ $line->$key }}">{{ number_format($line->$key, 0, ',', '.') }}</td>@endforeach
                     <td class="text-right text-nowrap" data-order="{{ $line->total }}">{{ number_format($line->total, 0, ',', '.') }}</td>
                     <td style="min-width:180px">{{ $line->rekening ?: '-' }}</td>
@@ -30,7 +30,7 @@
                 @endforeach
             @endforeach
             </tbody>
-            <tfoot><tr><th colspan="4" class="text-right">TOTAL (Rp)</th>@foreach($locations as $key => $label)<th class="text-right total-money"></th>@endforeach<th class="text-right total-money"></th><th colspan="2"></th></tr></tfoot>
+            <tfoot><tr><th colspan="3" class="text-right">TOTAL (Rp)</th>@foreach($locations as $key => $label)<th class="text-right total-money"></th>@endforeach<th class="text-right total-money"></th><th colspan="2"></th></tr></tfoot>
         </table>
     </div>
 </div></div></section></div>
@@ -71,6 +71,11 @@ $(function () {
   document.getElementById('tagihanAttachmentDownload').removeAttribute('href');
  });
  const fmt = new Intl.NumberFormat('id-ID');
+ $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+  if(settings.nTable.id !== 'tagihanTable') return true;
+  const status = $('#statusFilter').val();
+  return !status || settings.aoData[dataIndex].nTr.dataset.status === status;
+ });
  const table = $('#tagihanTable').DataTable({
   pageLength: 25, lengthMenu: [10, 25, 50, 100], order: [], scrollX: true,
   columnDefs: [{targets: -1, orderable: false, searchable: false}],
@@ -83,7 +88,7 @@ $(function () {
   },
   footerCallback: function () {
    const api = this.api();
-   for (let col = 4; col <= 9; col++) {
+   for (let col = 3; col <= 8; col++) {
     const sum = api.column(col, {search: 'applied'}).nodes().toArray().reduce((total, cell) => total + BigInt(cell.dataset.order || '0'), 0n);
     $(api.column(col).footer()).text(fmt.format(sum));
    }
@@ -99,8 +104,7 @@ $(function () {
   document.body.append(form); form.submit(); form.remove();
  });
  $('#statusFilter').on('change', function () {
-  const value = $.fn.dataTable.util.escapeRegex(this.value);
-  table.column(1).search(value ? '^' + value + '$' : '', true, false).draw();
+  table.draw();
  });
 });
 </script>

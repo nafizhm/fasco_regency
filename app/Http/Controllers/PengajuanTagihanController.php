@@ -104,6 +104,9 @@ class PengajuanTagihanController extends Controller
         try {
             $data = DB::transaction(function () use ($id, $values, &$newFiles, &$oldFiles) {
                 $data = $id ? PengajuanTagihan::lockForUpdate()->findOrFail($id) : new PengajuanTagihan;
+                if (! $data->exists || $data->status !== $values['status']) {
+                    abort_unless(in_array($values['status'], PengajuanTagihan::allowedStatuses(auth()->user()?->username), true), 403, 'Anda tidak berhak mengubah pengajuan ke status tersebut.');
+                }
                 $existing = $data->exists ? $data->detail()->get()->keyBy('id') : collect();
                 $data->fill(collect($values)->except('detail')->all())->save();
                 foreach ($values['detail'] as $line) {

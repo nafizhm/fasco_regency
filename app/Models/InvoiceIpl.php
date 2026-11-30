@@ -6,6 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class InvoiceIpl extends Model
 {
+    public const STATUS_IPL = [
+        'Lancar' => 'success',
+        'Terlambat kurang dari 3 bulan' => 'warning',
+        'Terlambat lebih dari 3 bulan' => 'danger',
+        'Macet' => 'dark',
+    ];
+
     public const PERUSAHAAN = [
         'nama_rekening' => 'Laji Siswanto',
         'bank' => 'BCA',

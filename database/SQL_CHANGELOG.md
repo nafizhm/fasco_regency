@@ -100,3 +100,15 @@ Rekap KPR: SQL `database/sql/2026-11-28-rekap-kpr-akses-semua-user.sql` memberik
 Migrasi `2026_11_28_030000_add_siteplan_sales_status`: kolom nullable `kavling_peta.siteplan_status` untuk override manual Ready/Proses/Sold, tabel `siteplan_sales_colors` untuk warna global Proses/Sold. Default customer aktif = Sold, booking aktif = Proses, lainnya Ready. Override hanya memengaruhi siteplan penjualan dan cetak; nomor blok Ready tetap tampil, lainnya SOLD/PROSES. Menu khusus Update Status Siteplan serta endpoint perubahan hanya untuk username Safira (case-insensitive). SQL hosting `database/sql/2026-11-28-siteplan-sales-status.sql`, juga tercakup paket kumulatif 20 November.
 
 Siteplan Penjualan: label SOLD/PROSES dipusatkan pada geometri unit, diputar mengikuti sisi terpanjang dan ukuran font menyesuaikan ruang unit. Renderer sama untuk layar dan cetak PDF/JPG. Tidak ada perubahan SQL.
+
+## 30 November 2026 - Bukti bayar Invoice IPL
+
+Migrasi `2026_11_30_000000_add_bukti_bayar_to_invoice_ipl_pembayaran`: kolom nullable `invoice_ipl_pembayaran.bukti_bayar`. Tombol Upload Bukti Bayar di sebelah Hapus setiap baris pembayaran; JPG/PNG/PDF maksimal 5 MB, tersimpan bersama form. File disimpan privat dan dibuka melalui endpoint dengan hak edit Invoice IPL. Bukti lama dipertahankan saat edit, file diganti/dihapus mengikuti pembayaran. SQL hosting tercakup `database/sql/2026-11-20-session-changes.sql`.
+
+## 30 November 2026 - Status manual IPL
+
+Kolom `invoice_ipl.status_ipl` VARCHAR(50), default Lancar untuk data lama dan baru. Pilihan di bawah Jatuh Tempo: Lancar, Terlambat kurang dari 3 bulan, Terlambat lebih dari 3 bulan, Macet. Kolom Keterangan daftar menampilkan badge kecil hijau/kuning/merah/gelap sesuai status manual. Status perhitungan pembayaran tetap tersedia untuk detail invoice. Migrasi `2026_11_30_010000_add_status_ipl_to_invoice_ipl`, SQL tercatat pada paket kumulatif `database/sql/2026-11-20-session-changes.sql`.
+
+## 30 November 2026 - Keterangan Invoice IPL
+
+Kolom nullable `invoice_ipl.keterangan` TEXT melalui migrasi `2026_11_30_020000_add_keterangan_to_invoice_ipl`. Isian opsional maksimal 3000 karakter setelah Status pada form tambah/edit, ditampilkan di bawah badge status dalam kolom Keterangan daftar IPL. Keterangan per pembayaran tetap terpisah. SQL hosting tercatat dalam `database/sql/2026-11-20-session-changes.sql`.

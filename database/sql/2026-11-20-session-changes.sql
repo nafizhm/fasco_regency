@@ -314,3 +314,33 @@ CREATE TABLE IF NOT EXISTS `siteplan_sales_colors` (`status` VARCHAR(10) NOT NUL
 INSERT INTO `migrations` (`migration`, `batch`)
 SELECT '2026_11_28_030000_add_siteplan_sales_status', (SELECT COALESCE(MAX(m.batch), 0) + 1 FROM `migrations` m)
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_11_28_030000_add_siteplan_sales_status');
+
+-- 30 November 2026: bukti bayar per pembayaran Invoice IPL.
+SET @ipl_bukti_sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoice_ipl_pembayaran' AND COLUMN_NAME = 'bukti_bayar') = 0,
+ 'ALTER TABLE `invoice_ipl_pembayaran` ADD COLUMN `bukti_bayar` VARCHAR(255) NULL', 'SELECT 1');
+PREPARE ipl_bukti_stmt FROM @ipl_bukti_sql;
+EXECUTE ipl_bukti_stmt;
+DEALLOCATE PREPARE ipl_bukti_stmt;
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT '2026_11_30_000000_add_bukti_bayar_to_invoice_ipl_pembayaran', (SELECT COALESCE(MAX(m.batch), 0) + 1 FROM `migrations` m)
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_11_30_000000_add_bukti_bayar_to_invoice_ipl_pembayaran');
+
+-- 30 November 2026: status manual Invoice IPL.
+SET @ipl_status_sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoice_ipl' AND COLUMN_NAME = 'status_ipl') = 0,
+ 'ALTER TABLE `invoice_ipl` ADD COLUMN `status_ipl` VARCHAR(50) NOT NULL DEFAULT ''Lancar''', 'SELECT 1');
+PREPARE ipl_status_stmt FROM @ipl_status_sql;
+EXECUTE ipl_status_stmt;
+DEALLOCATE PREPARE ipl_status_stmt;
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT '2026_11_30_010000_add_status_ipl_to_invoice_ipl', (SELECT COALESCE(MAX(m.batch), 0) + 1 FROM `migrations` m)
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_11_30_010000_add_status_ipl_to_invoice_ipl');
+
+-- 30 November 2026: keterangan manual Invoice IPL.
+SET @ipl_keterangan_sql = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoice_ipl' AND COLUMN_NAME = 'keterangan') = 0,
+ 'ALTER TABLE `invoice_ipl` ADD COLUMN `keterangan` TEXT NULL', 'SELECT 1');
+PREPARE ipl_keterangan_stmt FROM @ipl_keterangan_sql;
+EXECUTE ipl_keterangan_stmt;
+DEALLOCATE PREPARE ipl_keterangan_stmt;
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT '2026_11_30_020000_add_keterangan_to_invoice_ipl', (SELECT COALESCE(MAX(m.batch), 0) + 1 FROM `migrations` m)
+WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_11_30_020000_add_keterangan_to_invoice_ipl');
