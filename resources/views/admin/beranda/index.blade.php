@@ -739,22 +739,41 @@
               </form>
             </div>
 
+            <p class="text-muted small">Jumlah unit berdasarkan status siteplan terkini dan periode penjualannya.</p>
+            @if($salesMissingPeriod > 0)<p class="text-warning small">{{ $salesMissingPeriod }} unit Proses/Sold belum memiliki bulan/tahun penjualan dan belum masuk grafik.</p>@endif
             <div class="chart-box">
               <div class="bar-chart">
                 @foreach ($monthlySales as $month => $counts)
                   <div class="bar-group">
-                    <div class="bar target" style="height:{{ $counts['booking'] / $chartMax * 100 }}%" title="Booking: {{ $counts['booking'] }}" aria-label="Booking {{ $month }}: {{ $counts['booking'] }}">
-                      <span class="bar-value">{{ $counts['booking'] }}</span>
+                    <div class="bar target" style="height:{{ $counts['proses'] / $chartMax * 100 }}%" title="Proses: {{ $counts['proses'] }}" aria-label="Proses {{ $month }}: {{ $counts['proses'] }}">
+                      <span class="bar-value">{{ $counts['proses'] }}</span>
                     </div>
-                    <div class="bar actual" style="height:{{ $counts['akad'] / $chartMax * 100 }}%" title="Akad: {{ $counts['akad'] }}" aria-label="Akad {{ $month }}: {{ $counts['akad'] }}">
-                      <span class="bar-value">{{ $counts['akad'] }}</span>
+                    <div class="bar actual" style="height:{{ $counts['sold'] / $chartMax * 100 }}%" title="Sold: {{ $counts['sold'] }}" aria-label="Sold {{ $month }}: {{ $counts['sold'] }}">
+                      <span class="bar-value">{{ $counts['sold'] }}</span>
                     </div>
                     <span class="bar-label">{{ ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][$month - 1] }}</span>
                   </div>
                 @endforeach
               </div>
-              <div class="legend"><span><i style="background:#ffd696"></i>Booking</span><span><i style="background:#a25e00"></i>Akad</span></div>
+              <div class="legend"><span><i style="background:#ffd696"></i>Proses</span><span><i style="background:#a25e00"></i>Sold</span></div>
             </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-body">
+            <div class="section-head">
+              <h2>Grafik Penjualan per Tahun <span>(Semua Project)</span></h2>
+            </div>
+            <div class="chart-box"><div class="bar-chart" style="min-width:{{ max(540, count($yearlySales)*80) }}px">
+              @foreach($yearlySales as $year=>$counts)
+              <div class="bar-group">
+                <div class="bar target" style="height:{{ $counts['proses']/$yearlyChartMax*100 }}%" title="Proses {{ $year }}: {{ $counts['proses'] }}" aria-label="Proses {{ $year }}: {{ $counts['proses'] }}"><span class="bar-value">{{ $counts['proses'] }}</span></div>
+                <div class="bar actual" style="height:{{ $counts['sold']/$yearlyChartMax*100 }}%" title="Sold {{ $year }}: {{ $counts['sold'] }}" aria-label="Sold {{ $year }}: {{ $counts['sold'] }}"><span class="bar-value">{{ $counts['sold'] }}</span></div>
+                <span class="bar-label">{{ $year }}</span>
+              </div>
+              @endforeach
+            </div><div class="legend"><span><i style="background:#ffd696"></i>Proses</span><span><i style="background:#a25e00"></i>Sold</span></div></div>
           </div>
         </article>
 

@@ -32,16 +32,25 @@ class SiteplanPenjualanController extends Controller
     public function manage()
     {
         abort_unless(\App\Services\SiteplanColors::canManage(), 403);
-        $selection = \App\Services\SiteplanSelection::load(['kavlingPeta' => fn ($q) => $q->withBookingState()->with('customer')]);
-        return view('admin.siteplan.siteplan_penjualan.manage', $selection + ['colors' => \App\Services\SiteplanColors::colors()]);
+        $filters = request()->validate(['status_siteplan' => 'nullable|in:ready,proses,sold']);
+        $selection = \App\Services\SiteplanSelection::load(['kavlingPeta' => fn ($q) => $q->withBookingState()->with(['customer', 'activeBookings' => fn ($booking) => $booking->orderByDesc('id')])]);
+        $statusFilter = $filters['status_siteplan'] ?? '';
+        $units = ($selection['selectedLocation']?->kavlingPeta ?? collect())->filter(fn ($unit) => ! $statusFilter || \App\Services\SiteplanColors::status($unit) === $statusFilter)->sortBy('kode_kavling');
+        return view('admin.siteplan.siteplan_penjualan.manage', $selection + ['colors' => \App\Services\SiteplanColors::colors(), 'statusFilter' => $statusFilter, 'units' => $units]);
     }
 
     public function updateStatus(Request $request, $id)
     {
         abort_unless(\App\Services\SiteplanColors::canManage(), 403);
-        $data = $request->validate(['status' => 'required|in:ready,proses,sold']);
+        $data = $request->validate([
+            'status' => 'required|in:ready,proses,sold',
+            'bulan_penjualan' => 'nullable|required_if:status,proses,sold|integer|min:1|max:12',
+            'tahun_penjualan' => 'nullable|required_if:status,proses,sold|integer|min:2000|max:2100',
+        ]);
         $unit = KavlingPeta::findOrFail($id);
         $unit->siteplan_status = $data['status'];
+        $unit->bulan_penjualan = $data['status'] === 'ready' ? null : $data['bulan_penjualan'];
+        $unit->tahun_penjualan = $data['status'] === 'ready' ? null : $data['tahun_penjualan'];
         $unit->save();
         return back()->with('success', 'Status unit berhasil diperbarui.');
     }
