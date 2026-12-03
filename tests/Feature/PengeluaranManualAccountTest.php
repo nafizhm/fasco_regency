@@ -12,6 +12,7 @@ use Tests\TestCase;
 
 class PengeluaranManualAccountTest extends TestCase
 {
+    use \Tests\FinanceUserSetup;
     public function test_expense_can_be_created_and_edited_with_manual_destination_account(): void
     {
         $this->assertSame('sqlite', config('database.default'));
@@ -21,6 +22,7 @@ class PengeluaranManualAccountTest extends TestCase
         });
         Schema::create('pengeluaran', function (Blueprint $t) {
             $t->id();
+            $t->unsignedBigInteger('created_by')->nullable();
             foreach (['id_hutang', 'id_piutang', 'id_po', 'id_mutasi', 'id_bank', 'id_metode_bayar', 'id_kategori_transaksi'] as $field) $t->integer($field)->default(0);
             foreach (['no_tanda_terima', 'diterima_dari', 'nama_penerima', 'keterangan', 'lampiran'] as $field) $t->string($field)->nullable();
             $t->date('tanggal'); $t->integer('nominal');
@@ -36,6 +38,7 @@ class PengeluaranManualAccountTest extends TestCase
         DB::table('hutang')->insert(['id' => 1, 'nominal' => 200000, 'sisa_bayar' => 200000]);
         Route::post('/_test/expense-manual', [PengeluaranController::class, 'store']);
         Route::put('/_test/expense-manual/{id}', [PengeluaranController::class, 'update']);
+        $this->signInFinanceUser();
         $payload = [
             'tanggal' => '2026-11-18', 'no_tanda_terima' => 'TEST-MANUAL',
             'diterima_dari' => 'Admin', 'nama_penerima' => 'Penerima',
@@ -44,10 +47,11 @@ class PengeluaranManualAccountTest extends TestCase
         ];
         try {
             $this->postJson('/_test/expense-manual', $payload + [
+                'created_by' => 999,
                 'lampiran' => UploadedFile::fake()->create('bukti.pdf', 1, 'application/pdf'),
             ])->assertOk();
             $this->assertDatabaseHas('pengeluaran', [
-                'id' => 1, 'id_bank' => 0, 'nama_bank' => 'Bank Tujuan', 'rekening_tujuan' => '001234567890',
+                'id' => 1, 'id_bank' => 0, 'nama_bank' => 'Bank Tujuan', 'rekening_tujuan' => '001234567890', 'created_by' => 10,
             ]);
             $payload['nama_bank'] = 'Bank Koreksi';
             $payload['rekening_tujuan'] = '000987654321';

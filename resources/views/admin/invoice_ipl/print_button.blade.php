@@ -1,0 +1,1 @@
+<button type="button" class="btn {{ $printClass }}" data-toggle="modal" data-target="#iplPrintDialog" data-pdf-url="{{ route('invoice-ipl.pdf', $invoice->id) }}" data-filename="invoice-ipl-{{ $invoice->id }}">Cetak</button>

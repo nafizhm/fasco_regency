@@ -5,6 +5,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Pengeluaran extends Model
 {
+    use \App\Traits\HasFinanceCreator;
+
     protected $table    = 'pengeluaran';
     protected $fillable = [
         'id_hutang',

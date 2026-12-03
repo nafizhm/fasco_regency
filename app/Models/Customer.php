@@ -102,6 +102,13 @@ class Customer extends Model
         return $this->belongsTo(KavlingPeta::class, 'id_kavling');
     }
 
+    public function scopeProsesBank($query)
+    {
+        return $query->where('stt_arsip', 0)
+            ->whereHas('wawancara.wawancaraSp3k')
+            ->whereDoesntHave('akadDetail', fn ($akad) => $akad->where('status', 2));
+    }
+
     public function akadDetail()
     {
         return $this->hasMany(AkadDetail::class, 'id_customer');

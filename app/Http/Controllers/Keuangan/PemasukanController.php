@@ -23,7 +23,7 @@ class PemasukanController extends Controller
         $permissions = HakAksesController::getUserPermissions();
 
         if ($request->ajax()) {
-            $data = Pemasukan::with(['kategori'])
+            $data = Pemasukan::ownedByCurrentUser()->with(['kategori'])
                 ->where(function ($query) {
                     $query->whereNull('id_customer')->orWhere('id_customer', 0);
                 })
@@ -148,7 +148,7 @@ class PemasukanController extends Controller
     }
     public function edit($id)
     {
-        $list = Pemasukan::findOrFail($id);
+        $list = Pemasukan::ownedByCurrentUser()->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -158,7 +158,7 @@ class PemasukanController extends Controller
 
     public function show($id)
     {
-        $list = Pemasukan::findOrFail($id);
+        $list = Pemasukan::ownedByCurrentUser()->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -228,7 +228,9 @@ class PemasukanController extends Controller
             $db['lampiran'] = $filename;
         }
 
-        $pk = Pemasukan::create($db);
+        $pk = new Pemasukan($db);
+        $pk->created_by = auth()->id();
+        $pk->save();
         $this->logCreate('Pemasukan', $pk->id);
 
         return response()->json(['status' => 'success']);
@@ -236,7 +238,7 @@ class PemasukanController extends Controller
 
     public function update(Request $request, $id)
     {
-        $data = Pemasukan::findOrFail($id);
+        $data = Pemasukan::ownedByCurrentUser()->findOrFail($id);
         abort_if($data->plafon_sp3k !== null, 422, 'Pencairan KPR dikelola melalui detail pembayaran.');
 
         $rules = [
@@ -297,7 +299,7 @@ class PemasukanController extends Controller
 
     public function destroy($id)
     {
-        $data = Pemasukan::findOrFail($id);
+        $data = Pemasukan::ownedByCurrentUser()->findOrFail($id);
         abort_if($data->plafon_sp3k !== null, 422, 'Pencairan KPR dikelola melalui detail pembayaran.');
         if (! empty($data->lampiran) && file_exists(public_path('assets/keuangan/pemasukan/' . $data->lampiran))) {
             unlink(public_path('assets/keuangan/pemasukan/' . $data->lampiran));

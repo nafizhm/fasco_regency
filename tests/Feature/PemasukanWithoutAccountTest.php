@@ -12,6 +12,7 @@ use Tests\TestCase;
 
 class PemasukanWithoutAccountTest extends TestCase
 {
+    use \Tests\FinanceUserSetup;
     protected function setUp(): void
     {
         parent::setUp();
@@ -29,6 +30,8 @@ class PemasukanWithoutAccountTest extends TestCase
         });
         Schema::create('pemasukan', function (Blueprint $t) {
             $t->id();
+            $t->unsignedBigInteger('created_by')->nullable();
+            $t->boolean('tampilkan_kwitansi')->default(true);
             foreach (['id_bank', 'id_piutang', 'id_customer', 'id_lokasi', 'id_hutang', 'id_invoice', 'id_mutasi', 'id_kategori_transaksi'] as $field) {
                 $t->integer($field)->default(0);
             }
@@ -43,6 +46,7 @@ class PemasukanWithoutAccountTest extends TestCase
         DB::table('piutang')->insert(['id' => 1, 'nominal' => 200000, 'sisa_bayar' => 200000]);
         Route::post('/_test/income-no-account', [PemasukanController::class, 'store']);
         Route::put('/_test/income-no-account/{id}', [PemasukanController::class, 'update']);
+        $this->signInFinanceUser();
     }
 
     protected function tearDown(): void
@@ -59,17 +63,18 @@ class PemasukanWithoutAccountTest extends TestCase
             $this->postJson('/_test/income-no-account', [
                 'tanggal' => '2026-11-18', 'nominal' => '100.000',
                 'id_kategori_transaksi' => $category,
+                'created_by' => 999,
                 'id_piutang' => $category === 2 ? 1 : null,
                 'lampiran' => UploadedFile::fake()->create('bukti.pdf', 1, 'application/pdf'),
             ])->assertOk();
-            $this->assertDatabaseHas('pemasukan', ['id_kategori_transaksi' => $category, 'id_bank' => 0, 'nominal' => 100000]);
+            $this->assertDatabaseHas('pemasukan', ['id_kategori_transaksi' => $category, 'id_bank' => 0, 'nominal' => 100000, 'created_by' => 10]);
         }
         $this->assertDatabaseHas('piutang', ['id' => 1, 'terbayar' => 100000, 'sisa_bayar' => 100000]);
 
         DB::table('pemasukan')->where('id', 1)->update(['id_bank' => 9]);
         $this->putJson('/_test/income-no-account/1', [
-            'tanggal' => '2026-11-18', 'nominal' => '150.000', 'keterangan' => 'Koreksi',
+            'tanggal' => '2026-11-18', 'nominal' => '150.000', 'keterangan' => 'Koreksi', 'created_by' => 999,
         ])->assertOk();
-        $this->assertDatabaseHas('pemasukan', ['id' => 1, 'id_bank' => 9, 'nominal' => 150000]);
+        $this->assertDatabaseHas('pemasukan', ['id' => 1, 'id_bank' => 9, 'nominal' => 150000, 'created_by' => 10]);
     }
 }

@@ -149,7 +149,7 @@ class PembayaranController extends Controller
         Carbon::setLocale('id');
 
         $customer = Customer::with([
-            'piutangs',
+            'piutangs.kategori',
             'pemasukans' => function ($q) {
                 $q->where(fn ($query) => $query->whereNull('keterangan')->orWhere('keterangan', 'NOT LIKE', 'Biaya ganti nama%'));
             }
@@ -182,18 +182,14 @@ class PembayaranController extends Controller
             'address' => $perusahaan?->alamat_perusahaan ?: ($lokasi?->alamat ?: ''),
             'phone' => $perusahaan?->telp_perusahaan ?: '',
         ];
-        $footerPath = public_path('assets/img/foot-surat-rekap.jpg');
-
-        $pdf = new class($letterhead, $footerPath) extends TCPDF {
+        $pdf = new class($letterhead) extends TCPDF {
             private array $letterhead;
-            private string $footerSuratPath;
             public float $contentTop = 42;
 
-            public function __construct(array $letterhead, string $footerSuratPath)
+            public function __construct(array $letterhead)
             {
                 parent::__construct('P', 'mm', 'A4');
                 $this->letterhead = $letterhead;
-                $this->footerSuratPath = $footerSuratPath;
             }
 
             public function Header(): void
@@ -227,12 +223,6 @@ class PembayaranController extends Controller
                 $this->SetTopMargin($this->contentTop);
             }
 
-            public function Footer(): void
-            {
-                if (is_file($this->footerSuratPath)) {
-                    $this->Image($this->footerSuratPath, 10, 270, 190, 0, 'JPG', '', '', false, 150);
-                }
-            }
         };
         $pdf->SetTitle('Rekap Pembayaran' . ' - ' . $customer->nama_lengkap);
         $pdf->SetMargins(10, 42, 10);
@@ -240,7 +230,7 @@ class PembayaranController extends Controller
         $pdf->SetFooterMargin(0);
         $pdf->SetAutoPageBreak(true, 30);
         $pdf->setPrintHeader(true);
-        $pdf->setPrintFooter(true);
+        $pdf->setPrintFooter(false);
         $pdf->AddPage();
         $pdf->SetY($pdf->contentTop);
 
@@ -380,6 +370,13 @@ class PembayaranController extends Controller
             $pdf->Cell($colSis, $rowH, 'Rp. ' . number_format(max($sisa, 0), 0, ',', '.'), 1, 1, 'R', true);
 
             $pdf->SetY($startY + $rowH);
+        }
+
+        $addendum = app(\App\Services\ReceiptAddendumDetails::class)->rows($customer->piutangs);
+        if ($addendum->isNotEmpty()) {
+            $pdf->Ln(8);
+            $pdf->SetFont('times', '', 9);
+            $pdf->writeHTML(view('admin.pembayaran.rekap-addendum', compact('addendum'))->render(), true, false, true, false, '');
         }
 
         $pdf->Ln(10);

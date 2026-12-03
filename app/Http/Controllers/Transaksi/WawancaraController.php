@@ -30,7 +30,8 @@ class WawancaraController extends Controller
             $data = Wawancara::with(['customer', 'customer.lokasi', 'customer.kavling', 'bankKPR'])
                 ->where('status', 1)
                 ->whereHas('customer', function ($q) {
-                    $q->where('stt_arsip', 0);
+                    $q->where('stt_arsip', 0)
+                        ->whereDoesntHave('akadDetail', fn ($akad) => $akad->where('status', 2));
                 })
                 ->orderByDesc('id');
 
@@ -77,7 +78,8 @@ class WawancaraController extends Controller
                 ->make(true);
         }
 
-        $customerList = Customer::where('stt_arsip', 0)->get();
+        $customerList = Customer::where('stt_arsip', 0)
+            ->whereDoesntHave('akadDetail', fn ($akad) => $akad->where('status', 2))->get();
         $bankKPRList  = BankKPR::all();
         $hari         = Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l');
         $notarisList  = Notaris::all();

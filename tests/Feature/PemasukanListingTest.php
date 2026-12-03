@@ -11,6 +11,7 @@ use Tests\TestCase;
 
 class PemasukanListingTest extends TestCase
 {
+    use \Tests\FinanceUserSetup;
     protected function setUp(): void
     {
         parent::setUp();
@@ -30,6 +31,7 @@ class PemasukanListingTest extends TestCase
         });
         Schema::create('pemasukan', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('created_by')->nullable()->default(10);
             $table->integer('id_customer')->nullable();
             $table->integer('id_hutang')->default(0);
             $table->integer('id_mutasi')->default(0);
@@ -48,6 +50,7 @@ class PemasukanListingTest extends TestCase
             ]);
         }
         Route::get('/_test/pemasukan-list', [PemasukanController::class, 'index']);
+        $this->signInFinanceUser();
     }
 
     public function test_customer_payments_are_excluded_from_income_list_and_counts(): void

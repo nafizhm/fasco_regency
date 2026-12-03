@@ -87,7 +87,6 @@
                                             <th>ACC Plafon</th>
                                             <th>Tgl SP3K</th>
                                             <th>Tgl Expired</th>
-                                            <th>Sisa Hari</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>
@@ -145,12 +144,6 @@
                         name: 'tgl_expired',
                         orderable: false,
                         searchable: false
-                    },
-                    {
-                        data: 'sisa_hari',
-                        name: 'sisa_hari',
-                        orderable: false,
-                        searchable: false,
                     },
                     { data: 'action', name: 'action', orderable: false, searchable: false }
                 ],

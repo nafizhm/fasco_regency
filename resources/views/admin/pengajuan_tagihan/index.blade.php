@@ -8,7 +8,7 @@
         @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         <div class="row align-items-end mb-3">
             <div class="col-sm-4"><label for="statusFilter">Filter status</label><select id="statusFilter" class="form-control"><option value="">Semua status</option>@foreach(\App\Models\PengajuanTagihan::STATUS as $status)<option value="{{ $status }}">{{ $status }}</option>@endforeach</select></div>
-            <div class="col-sm-8 text-sm-right mt-2">@if($permissions['tambah'] ?? false)<a class="btn btn-primary open-tagihan" href="{{ route('pengajuan-tagihan.create') }}">Tambah Pengajuan</a>@endif <button type="button" id="printTagihan" class="btn btn-secondary"><i class="fas fa-print"></i> Cetak PDF</button></div>
+            <div class="col-sm-8 text-sm-right mt-2">@if($permissions['tambah'] ?? false)<a class="btn btn-primary open-tagihan" href="{{ route('pengajuan-tagihan.create') }}">Tambah Pengajuan</a>@endif <button type="button" id="printTagihan" class="btn btn-secondary" data-toggle="modal" data-target="#tagihanPrintDialog"><i class="fas fa-print"></i> Cetak</button></div>
         </div>
         <table id="tagihanTable" class="table table-bordered table-striped w-100">
             <thead><tr><th>Nomor / Tanggal pengajuan</th><th>Nama</th><th>Uraian</th>@foreach($locations as $label)<th>{{ $label }} (Rp)</th>@endforeach<th>Total (Rp)</th><th>No rekening</th><th>Aksi</th></tr></thead>
@@ -43,6 +43,7 @@
     </div></div>
 </div>
 @endsection
+@include('admin.pengajuan_tagihan.print_dialog')
 @push('scripts')
 <script>
 $(function () {
@@ -94,13 +95,17 @@ $(function () {
    }
   }
  });
- $('#printTagihan').on('click', function () {
+ window.buildTagihanPrintForm = function () {
   const form = document.createElement('form');
   form.method = 'POST'; form.action = @json(route('pengajuan-tagihan.pdf')); form.target = '_blank';
   const field = (name, value) => { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.append(input); };
   field('_token', @json(csrf_token()));
   field('status', $('#statusFilter').val()); field('search', table.search());
   table.rows({search: 'applied', order: 'applied'}).nodes().toArray().forEach(row => field('ids[]', row.dataset.lineId));
+  return form;
+ };
+ $('#tagihanPrintPdf').on('click', function () {
+  const form = window.buildTagihanPrintForm();
   document.body.append(form); form.submit(); form.remove();
  });
  $('#statusFilter').on('change', function () {

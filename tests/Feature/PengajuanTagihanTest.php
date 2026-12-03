@@ -203,7 +203,7 @@ class PengajuanTagihanTest extends TestCase
         $input['detail'][0]['nama'] = 'Tidak dicetak';
         $this->postJson(route('pengajuan-tagihan.store'), $input)->assertOk();
         $other = PengajuanTagihan::findOrFail(2)->detail()->first();
-        $this->get(route('pengajuan-tagihan.index'))->assertOk()->assertSee('printTagihan')->assertSee('Cetak PDF');
+        $this->get(route('pengajuan-tagihan.index'))->assertOk()->assertSee('printTagihan')->assertSee('Cetak Pengajuan Tagihan')->assertSee('tagihanPrintPdf')->assertSee('tagihanPrintJpg');
         $pdf = \Mockery::mock(\Barryvdh\DomPDF\PDF::class);
         \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')->once()->withArgs(function ($view, $values) use ($first) {
             $this->assertSame('admin.pengajuan_tagihan.pdf', $view);

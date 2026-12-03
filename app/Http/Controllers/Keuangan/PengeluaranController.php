@@ -25,7 +25,7 @@ class PengeluaranController extends Controller
         $permissions = HakAksesController::getUserPermissions();
 
         if ($request->ajax()) {
-            $data = Pengeluaran::orderByDesc('tanggal');
+            $data = Pengeluaran::ownedByCurrentUser()->orderByDesc('tanggal');
 
             if ($request->filled('filter_tanggal')) {
                 $data->whereDate('tanggal', $request->filter_tanggal);
@@ -156,7 +156,7 @@ class PengeluaranController extends Controller
 
     public function edit($id)
     {
-        $list = Pengeluaran::findOrFail($id);
+        $list = Pengeluaran::ownedByCurrentUser()->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -166,7 +166,7 @@ class PengeluaranController extends Controller
 
     public function show($id)
     {
-        $list = Pengeluaran::findOrFail($id);
+        $list = Pengeluaran::ownedByCurrentUser()->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -248,7 +248,9 @@ class PengeluaranController extends Controller
             $db['lampiran'] = $filename;
         }
 
-        $pl = Pengeluaran::create($db);
+        $pl = new Pengeluaran($db);
+        $pl->created_by = auth()->id();
+        $pl->save();
         $this->logCreate('Pengeluaran', $pl->id);
 
         if (! empty($request->id_hutang)) {
@@ -277,7 +279,7 @@ class PengeluaranController extends Controller
 
     public function update(Request $request, $id)
     {
-        $data = Pengeluaran::findOrFail($id);
+        $data = Pengeluaran::ownedByCurrentUser()->findOrFail($id);
 
         $rules = [
             'tanggal' => 'required|date',
@@ -407,7 +409,7 @@ class PengeluaranController extends Controller
 
     public function cetak($id)
     {
-        $pengeluaran = Pengeluaran::findOrFail($id);
+        $pengeluaran = Pengeluaran::ownedByCurrentUser()->findOrFail($id);
         $metode = MetodeBayar::find($pengeluaran->id_metode_bayar);
         $templatePath = public_path('templates/tanda-terima-pengeluaran-template.pdf');
 
@@ -557,7 +559,7 @@ class PengeluaranController extends Controller
 
     public function destroy($id)
     {
-        $data = Pengeluaran::findOrFail($id);
+        $data = Pengeluaran::ownedByCurrentUser()->findOrFail($id);
         if (! empty($data->lampiran) && file_exists(public_path('assets/keuangan/pengeluaran/' . $data->lampiran))) {
             unlink(public_path('assets/keuangan/pengeluaran/' . $data->lampiran));
         }

@@ -42,9 +42,7 @@ class BerandaController extends Controller
         $pipelineCounts = [
             'booking' => PengajuanHold::where('stt_reg', '!=', 2)->count(),
             'sppr' => SPPR::count(),
-            'wawancara' => Wawancara::where('status', 1)
-                ->whereHas('customer', fn ($query) => $query->where('stt_arsip', 0))
-                ->count(),
+            'wawancara' => Customer::prosesBank()->count(),
             'acc_bank' => WawancaraSp3k::where('status', 1)
                 ->whereHas('wawancara.customer', fn ($query) => $query->where('stt_arsip', 0))
                 ->count(),
@@ -81,9 +79,7 @@ class BerandaController extends Controller
                     'total_unit' => KavlingPeta::where('id_lokasi', $lokasiId)->count(),
                     'booking' => PengajuanHold::where('id_lokasi', $lokasiId)->where('stt_reg', '!=', 2)->count(),
                     'sppr' => SPPR::whereHas('customer', fn ($query) => $query->where('id_lokasi', $lokasiId)->where('stt_arsip', 0))->count(),
-                    'wawancara' => Wawancara::where('status', 1)
-                        ->whereHas('customer', fn ($query) => $query->where('id_lokasi', $lokasiId)->where('stt_arsip', 0))
-                        ->count(),
+                    'wawancara' => Customer::prosesBank()->where('id_lokasi', $lokasiId)->count(),
                     'acc_bank' => WawancaraSp3k::where('status', 1)
                         ->whereHas('wawancara.customer', fn ($query) => $query->where('id_lokasi', $lokasiId)->where('stt_arsip', 0))
                         ->count(),

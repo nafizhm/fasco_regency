@@ -48,7 +48,7 @@
                                 <label class="control-label col-sm-4">Lokasi Perumahan</label>
                                 <div class="col-sm-7">
                                     <input name="lokasi_blok" class="form-control" type="text"
-                                        value="{{ $customer->lokasiKavling->nama_kavling }} # {{ $customer->kavlingPeta->kode_kavling }}"
+                                        value="{{ $customer->lokasiKavling?->nama_kavling ?? 'Belum dipilih' }} # {{ $customer->kavlingPeta?->kode_kavling ?? 'Belum dipilih' }}"
                                         readonly>
                                 </div>
                             </div>
@@ -446,11 +446,11 @@
                         <div class="form-group row">
                             <label class="col-sm-3 col-form-label">Lokasi Perumahan</label>
                             <div class="col-sm-4">
-                                <input name="lokasi_b" value="{{ $customer->lokasiKavling->nama_kavling }}"
+                                <input name="lokasi_b" value="{{ $customer->lokasiKavling?->nama_kavling ?? 'Belum dipilih' }}"
                                     class="form-control" type="text" readonly>
                             </div>
                             <div class="col-sm-2">
-                                <input name="kode_kavling" value="{{ $customer->kavlingPeta->kode_kavling }}"
+                                <input name="kode_kavling" value="{{ $customer->kavlingPeta?->kode_kavling ?? 'Belum dipilih' }}"
                                     class="form-control" type="text" readonly>
                             </div>
                         </div>
@@ -615,10 +615,10 @@
                         <div class="form-group row">
                             <label class="col-sm-3 col-form-label">Lokasi Perumahan</label>
                             <div class="col-sm-4">
-                                <input value="{{ $customer->lokasiKavling->nama_kavling }}" class="form-control" type="text" readonly>
+                                <input value="{{ $customer->lokasiKavling?->nama_kavling ?? 'Belum dipilih' }}" class="form-control" type="text" readonly>
                             </div>
                             <div class="col-sm-2">
-                                <input value="{{ $customer->kavlingPeta->kode_kavling }}" class="form-control" type="text" readonly>
+                                <input value="{{ $customer->kavlingPeta?->kode_kavling ?? 'Belum dipilih' }}" class="form-control" type="text" readonly>
                             </div>
                         </div>
 
