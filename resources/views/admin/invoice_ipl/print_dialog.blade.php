@@ -23,6 +23,8 @@ let filename;
 let busy = false;
 let objectUrls = [];
 let pdfLibrary;
+const pdfModuleUrl = @json(request()->getBaseUrl() . '/vendor/pdfjs/pdf.min.mjs');
+const pdfWorkerUrl = @json(request()->getBaseUrl() . '/vendor/pdfjs/pdf.worker.min.mjs');
 
 $('#iplPrintDialog').on('show.bs.modal', function (event) {
     const button = event.relatedTarget;
@@ -45,15 +47,22 @@ jpgButton.addEventListener('click', async () => {
     objectUrls.forEach(url => URL.revokeObjectURL(url));
     objectUrls = [];
     let documentPdf;
+    let stage = 'library';
     try {
-        pdfLibrary ??= import(@json(asset('vendor/pdfjs/pdf.min.mjs')));
+        pdfLibrary ??= import(pdfModuleUrl).catch(error => {
+            pdfLibrary = undefined;
+            throw error;
+        });
         const pdfjs = await pdfLibrary;
-        pdfjs.GlobalWorkerOptions.workerSrc = @json(asset('vendor/pdfjs/pdf.worker.min.mjs'));
+        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+        stage = 'pdf';
         const response = await fetch(pdfLink.href, { credentials: 'same-origin', headers: { Accept: 'application/pdf' } });
         if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {
             throw new Error('PDF tidak dapat dimuat. Muat ulang halaman dan coba lagi.');
         }
+        stage = 'worker';
         documentPdf = await pdfjs.getDocument({ data: await response.arrayBuffer(), isEvalSupported: false }).promise;
+        stage = 'render';
         for (let number = 1; number <= documentPdf.numPages; number++) {
             status.textContent = `Membuat JPG halaman ${number} dari ${documentPdf.numPages}…`;
             const page = await documentPdf.getPage(number);
@@ -79,12 +88,21 @@ jpgButton.addEventListener('click', async () => {
             ? 'JPG siap. Klik tombol unduh untuk setiap halaman.'
             : 'JPG siap. Jika unduhan belum dimulai, klik tombol unduh.';
     } catch (error) {
-        console.error('Gagal mencetak JPG:', error);
-        status.textContent = 'Gagal membuat JPG. Silakan coba lagi atau pilih PDF.';
+        console.error('Gagal mencetak JPG:', { stage, pdfModuleUrl, pdfWorkerUrl, error });
+        const messages = {
+            library: 'Komponen cetak JPG gagal dimuat. Periksa file PDF.js dan pengaturan JavaScript (.mjs) di hosting.',
+            pdf: 'PDF tidak dapat dimuat. Muat ulang halaman dan pastikan cetak PDF dapat dibuka.',
+            worker: 'Pemroses JPG gagal dimuat. Periksa file PDF.js worker dan pengaturan JavaScript (.mjs) di hosting.',
+            render: 'Gagal membuat gambar JPG. Coba browser terbaru atau pilih PDF.'
+        };
+        status.textContent = messages[stage];
     } finally {
-        if (documentPdf) await documentPdf.destroy();
-        busy = false;
-        jpgButton.disabled = false;
+        try {
+            if (documentPdf) await documentPdf.destroy();
+        } finally {
+            busy = false;
+            jpgButton.disabled = false;
+        }
     }
 });
 </script>

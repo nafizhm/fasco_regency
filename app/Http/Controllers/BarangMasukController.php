@@ -93,6 +93,11 @@ class BarangMasukController extends Controller
                     if ($permissions['edit']) {
                         if ($isLunas) {
                             $btn .= '<a href="' . e($showUrl) . '" class="btn btn-secondary btn-sm mx-1" data-toggle="tooltip" title="Lihat detail" aria-label="Lihat detail"><i class="fas fa-eye" aria-hidden="true"></i></a>';
+                            $btn .= '<button type="button" class="btn btn-success btn-sm mx-1 btn-upload-settlement-proof"'
+                                . ' data-upload-url="' . e(route('barang-masuk.settlement-proof.store', $row->id)) . '"'
+                                . ' data-info-url="' . e(route('barang-masuk.payment-info', $row->id)) . '"'
+                                . ' data-toggle="tooltip" title="Upload Bukti Pelunasan" aria-label="Upload Bukti Pelunasan">'
+                                . '<i class="fas fa-upload" aria-hidden="true"></i></button>';
                         } else {
                             $btn .= '<a href="' . e($showUrl) . '" class="btn btn-primary btn-sm mx-1" data-toggle="tooltip" title="Edit" aria-label="Edit"><i class="fas fa-edit" aria-hidden="true"></i></a>';
                             $btn .= '<button type="button" class="btn btn-success btn-sm mx-1 btn-open-payment"'
@@ -183,6 +188,85 @@ class BarangMasukController extends Controller
 
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.barang_masuk.nota', compact('company', 'nota', 'detailList', 'pembayaranList'))
             ->setPaper('a4', 'portrait')->stream($nota['no_nota'].'.pdf');
+    }
+
+    public function excel(string $id)
+    {
+        $this->authorizeInventory('barang-masuk.index', 'lihat');
+        $data = BarangMasuk::with(['detail.barang.satuan', 'supplier', 'pembayaran'])->findOrFail($id);
+        $company = app(\App\Services\InventoryCompany::class)->details();
+        $number = 'BM-' . str_pad((string) $data->id, 5, '0', STR_PAD_LEFT);
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $book->getActiveSheet()->setTitle('Nota Barang Masuk');
+        $text = function (string $cell, $value) use ($sheet) {
+            $sheet->setCellValueExplicit($cell, (string) $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        };
+        foreach ([$company['nama_perusahaan'], $company['alamat'], $company['telp'], 'NOTA BARANG MASUK'] as $index => $value) {
+            $row = $index + 1;
+            $sheet->mergeCells("A{$row}:G{$row}");
+            $text("A{$row}", $value);
+        }
+        $sheet->getStyle('A1:G4')->getAlignment()->setHorizontal('center');
+        $sheet->getStyle('A1:G1')->getFont()->setBold(true)->setSize(16);
+        $sheet->getStyle('A4:G4')->getFont()->setBold(true)->setSize(14);
+        foreach ([6 => ['No. Nota', $number], 7 => ['Tanggal', Carbon::parse($data->tanggal)->format('d-m-Y')],
+            8 => ['Supplier', $data->supplier?->nama ?? '-'], 9 => ['Penerima', $data->nama_penerima ?: '-'],
+            10 => ['Status', $this->labelStatusPembayaran($data)],
+            11 => ['Jatuh Tempo', $data->jatuh_tempo ? Carbon::parse($data->jatuh_tempo)->format('d-m-Y') : '-']] as $row => $values) {
+            $sheet->mergeCells("A{$row}:B{$row}")->mergeCells("C{$row}:G{$row}");
+            $text("A{$row}", $values[0]);
+            $text("C{$row}", $values[1]);
+        }
+        $sheet->fromArray(['No', 'Barang', 'Jumlah', 'Satuan', 'Harga Beli (Rp)', 'Subtotal (Rp)', 'Keterangan'], null, 'A13');
+        $row = 14;
+        foreach ($data->detail as $index => $detail) {
+            $sheet->setCellValue("A{$row}", $index + 1);
+            $text("B{$row}", $detail->barang?->nama ?? '-');
+            $sheet->setCellValue("C{$row}", (int) $detail->jumlah);
+            $text("D{$row}", $detail->barang?->satuan?->nama_satuan ?? '-');
+            $sheet->setCellValue("E{$row}", (int) $detail->harga_beli);
+            $sheet->setCellValue("F{$row}", (int) $detail->sub_total);
+            $text("G{$row}", $detail->keterangan ?? '');
+            $row++;
+        }
+        foreach (['Total Harga' => (int) $data->total_harga, 'Sudah Dibayar' => (int) $data->terbayar,
+            'Sisa Bayar' => max(0, (int) $data->total_harga - (int) $data->terbayar)] as $label => $value) {
+            $sheet->mergeCells("A{$row}:E{$row}");
+            $text("A{$row}", $label);
+            $sheet->setCellValue("F{$row}", $value);
+            $sheet->getStyle("A{$row}:G{$row}")->getFont()->setBold(true);
+            $row++;
+        }
+        $sheet->getStyle('E14:F'.$row)->getNumberFormat()->setFormatCode('#,##0');
+        $row += 2;
+        $sheet->mergeCells("A{$row}:G{$row}");
+        $text("A{$row}", 'RIWAYAT PEMBAYARAN');
+        $sheet->getStyle("A{$row}")->getFont()->setBold(true);
+        $row++;
+        $sheet->fromArray(['Tanggal', 'Jumlah Bayar (Rp)', 'Keterangan'], null, "A{$row}");
+        foreach ($data->pembayaran->sortBy('tanggal_pembayaran') as $payment) {
+            $row++;
+            $text("A{$row}", Carbon::parse($payment->tanggal_pembayaran)->format('d-m-Y'));
+            $sheet->setCellValue("B{$row}", (int) $payment->jumlah_bayar);
+            $sheet->getStyle("B{$row}")->getNumberFormat()->setFormatCode('#,##0');
+            $text("C{$row}", $payment->keterangan ?? '');
+        }
+        foreach (['A' => 18, 'B' => 32, 'C' => 22, 'D' => 14, 'E' => 22, 'F' => 22, 'G' => 40] as $column => $width) {
+            $sheet->getColumnDimension($column)->setWidth($width);
+        }
+        $sheet->getStyle('A13:G13')->getFont()->setBold(true);
+        $sheet->getStyle('A13:G'.$row)->getAlignment()->setWrapText(true);
+        $sheet->freezePane('C14');
+        $sheet->getPageSetup()->setOrientation('landscape')->setPaperSize(9)->setFitToWidth(1)->setFitToHeight(0);
+        $sheet->getPageSetup()->setPrintArea('A1:G'.$row);
+
+        return response()->streamDownload(function () use ($book) {
+            try {
+                (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output');
+            } finally {
+                $book->disconnectWorksheets();
+            }
+        }, $number.'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     private function labelStatusPembayaran(BarangMasuk $data): string
@@ -403,7 +487,7 @@ class BarangMasukController extends Controller
     public function paymentInfo(string $id)
     {
         $this->authorizeInventory('barang-masuk.index', 'lihat');
-        $data = BarangMasuk::with('pembayaran')->findOrFail($id);
+        $data = BarangMasuk::with(['pembayaran', 'lampiran'])->findOrFail($id);
 
         return response()->json([
             'data' => [
@@ -414,6 +498,10 @@ class BarangMasukController extends Controller
                 'sisa' => max((int) $data->total_harga - (int) $data->terbayar, 0),
                 'jum_item' => (int) $data->jum_item,
                 'status' => $this->getPaymentStatusLabel($data),
+                'bukti_pelunasan' => $data->lampiran->where('jenis_lampiran', 'pelunasan')->values()->map(fn ($proof) => [
+                    'name' => $proof->file_original_name ?: $proof->file_name,
+                    'url' => asset(self::LAMPIRAN_DIR . '/' . $proof->file_name),
+                ]),
                 'pembayaran' => $data->pembayaran
                     ->sortByDesc('id')
                     ->values()
@@ -430,6 +518,50 @@ class BarangMasukController extends Controller
                     }),
             ],
         ]);
+    }
+
+    public function storeSettlementProof(Request $request, string $id)
+    {
+        $this->authorizeInventory('barang-masuk.index', 'edit');
+        $request->validate([
+            'bukti_pelunasan' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'bukti_pelunasan.required' => 'Pilih bukti pelunasan terlebih dahulu.',
+            'bukti_pelunasan.mimes' => 'Bukti pelunasan harus berupa JPG, JPEG, PNG, atau PDF.',
+            'bukti_pelunasan.max' => 'Ukuran bukti pelunasan maksimal 2 MB.',
+        ]);
+
+        $storedFile = null;
+        try {
+            DB::transaction(function () use ($request, $id, &$storedFile) {
+                $data = BarangMasuk::lockForUpdate()->findOrFail($id);
+                if ((int) $data->total_harga <= 0 || (int) $data->terbayar < (int) $data->total_harga) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'bukti_pelunasan' => 'Bukti pelunasan hanya dapat diupload untuk transaksi yang sudah lunas.',
+                    ]);
+                }
+
+                $directory = public_path(self::LAMPIRAN_DIR);
+                if (!is_dir($directory)) {
+                    mkdir($directory, 0755, true);
+                }
+                $file = $request->file('bukti_pelunasan');
+                $extension = strtolower($file->extension());
+                $storedFile = Str::uuid() . '.' . $extension;
+                $file->move($directory, $storedFile);
+                $data->lampiran()->create([
+                    'file_name' => $storedFile,
+                    'file_original_name' => $file->getClientOriginalName(),
+                    'file_extension' => $extension,
+                    'jenis_lampiran' => 'pelunasan',
+                ]);
+            });
+        } catch (\Throwable $error) {
+            $this->deleteLampiranFile($storedFile);
+            throw $error;
+        }
+
+        return response()->json(['status' => 'success', 'message' => 'Bukti pelunasan berhasil diupload.']);
     }
 
     public function storePayment(Request $request, string $id)

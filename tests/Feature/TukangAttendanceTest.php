@@ -44,6 +44,23 @@ class TukangAttendanceTest extends TestCase
             'rows' => [['id' => 1, 'hari' => ['07:30', 'M', '½', 'I', 'S', '']]]];
     }
 
+    public function test_other_project_attendance_is_saved_normalized_and_shown_in_weekly_report(): void
+    {
+        $payload = $this->payload();
+        $payload['rows'][0]['hari'] = ['pl', 'PL', 'M', 'I', 'S', ''];
+        $this->postJson(route('absen-tukang.store'), $payload)->assertOk();
+        $days = json_decode(DB::table('absen_tukang_detail')->where('id_tukang', 1)->value('hari'), true);
+        $this->assertSame(['PL', 'PL', 'M', 'I', 'S', ''], $days);
+        $this->get(route('absen-tukang.index', ['minggu' => '2026-11-09']))->assertOk()
+            ->assertSee('<option value="PL">Proyek Lain</option>', false)
+            ->assertSee('value="PL"', false);
+        $this->get(route('laporan-tukang.index', ['jenis' => 'mingguan', 'minggu' => '2026-11-09', 'preview' => 1]))
+            ->assertOk()->assertSee('PL')
+            ->assertViewHas('report', fn ($r) => $r['rows'][0]['cells'][0]['count'] == 1 && $r['grandTotal'] == 150000);
+        $this->get(route('laporan-tukang.index', ['jenis' => 'bulanan', 'bulan' => '2026-11', 'preview' => 1]))
+            ->assertOk()->assertViewHas('report', fn ($r) => $r['grandTotal'] == 150000);
+    }
+
     public function test_reports_start_with_form_and_weekly_preview_uses_saved_rate_and_bonus(): void
     {
         $this->get(route('laporan-tukang.index'))->assertOk()->assertSee('Tampilkan Preview')->assertDontSee('Cetak PDF');

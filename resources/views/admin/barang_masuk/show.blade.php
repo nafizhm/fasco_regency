@@ -16,7 +16,10 @@
                             <div class="card-header p-3">
                                 <div class="d-flex align-content-center justify-content-between">
                                     <h3 class="font-weight-bold text-lg mb-0">{{ $isLunas ? 'View Barang Masuk' : 'Edit Barang Masuk' }}</h3>
-                                    <a href="{{ route('barang-masuk.nota', $data->id) }}" target="_blank" rel="noopener" class="btn btn-info btn-sm"><i class="fas fa-file-pdf"></i> Cetak Nota PDF</a>
+                                    <div class="d-flex align-items-center">
+                                        <a href="{{ route('barang-masuk.nota', $data->id) }}" target="_blank" rel="noopener" class="btn btn-info btn-sm mr-1"><i class="fas fa-file-pdf"></i> Cetak Nota PDF</a>
+                                        <a href="{{ route('barang-masuk.excel', $data->id) }}" class="btn btn-success btn-sm"><i class="fas fa-file-excel"></i> Cetak Excel</a>
+                                    </div>
                                 </div>
                             </div>
                             <div class="card-body">
@@ -265,7 +268,7 @@
                     'url' => asset('assets/barang-masuk/lampiran/' . $lampiran->file_name),
                     'ext' => strtolower($lampiran->file_extension ?: pathinfo($lampiran->file_name, PATHINFO_EXTENSION)),
                     'deletable' => true,
-                    'category' => ['nota' => 'Nota Pembelian', 'surat_jalan' => 'Surat Jalan', 'foto_barang' => 'Foto Barang Datang'][$lampiran->jenis_lampiran] ?? 'Lampiran Lainnya',
+                    'category' => ['nota' => 'Nota Pembelian', 'surat_jalan' => 'Surat Jalan', 'foto_barang' => 'Foto Barang Datang', 'pelunasan' => 'Bukti Pelunasan'][$lampiran->jenis_lampiran] ?? 'Lampiran Lainnya',
                 ];
             })
             ->values()

@@ -559,3 +559,15 @@ WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_12_03_000
 -- Diuji menjalankan seluruh 29 statement pada MySQL 8.0.30 dengan ROLLBACK,
 -- termasuk simulasi tambahan LIMIT 0,25 pada setiap SELECT; lulus.
 -- Snapshot seluruh 23 tabel sebelum/sesudah uji sama; tidak ada penghapusan permanen.
+
+-- 7 Desember 2026 - Awal sesi upload bukti pelunasan barang masuk.
+-- Catatan paket hosting sesi baru: database/sql/2026-12-07-session-changes.sql.
+-- Fitur memakai barang_masuk_lampiran.jenis_lampiran yang sudah ada (VARCHAR 30),
+-- dengan kategori pelunasan. Tidak ada perubahan schema/data deployment.
+
+-- 7 Desember 2026: tombol Cetak Excel pada detail barang masuk.
+-- Tidak ada perubahan schema/data deployment; dicatat dalam paket sesi 7 Desember.
+
+-- 7 Desember 2026: Absen Tukang menerima kode PL (Proyek Lain).
+-- Tidak ada perubahan SQL; PL disimpan dalam JSON hari yang sudah ada,
+-- hanya keterangan tanpa menambah jumlah masuk/gaji.

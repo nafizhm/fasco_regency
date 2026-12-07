@@ -158,6 +158,7 @@
             </div>
         </div>
     </div>
+    @include('admin.barang_masuk.settlement_proof_modal')
 @endsection
 @push('scripts')
     <script>

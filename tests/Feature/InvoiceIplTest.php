@@ -106,6 +106,18 @@ class InvoiceIplTest extends TestCase
             ]];
     }
 
+    public function test_print_assets_and_pdf_url_use_the_current_site(): void
+    {
+        $this->post(route('invoice-ipl.store'), $this->payload())->assertRedirect();
+        $this->get(route('invoice-ipl.show', 1))->assertOk()
+            ->assertSee('data-pdf-url="/admin/invoice-ipl/1/pdf"', false)
+            ->assertSee('const pdfModuleUrl = "\/vendor\/pdfjs\/pdf.min.mjs";', false)
+            ->assertSee('const pdfWorkerUrl = "\/vendor\/pdfjs\/pdf.worker.min.mjs";', false);
+        $pdf = $this->get(route('invoice-ipl.pdf', 1))->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+    }
+
     public function test_crud_totals_separate_pages_and_pdf(): void
     {
         $this->get(route('invoice-ipl.index'))->assertOk()->assertSee('Tambah Invoice IPL');

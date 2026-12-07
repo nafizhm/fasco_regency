@@ -24,8 +24,10 @@ Route::get('admin/gudang/pengajuan-pembelian/{id}/pdf', [\App\Http\Controllers\P
 Route::resource('admin/gudang/pengajuan-pembelian', \App\Http\Controllers\PengajuanPembelianController::class);
 Route::resource('admin/gudang/barang-masuk', \App\Http\Controllers\BarangMasukController::class)->except(['edit']);
 Route::get('admin/gudang/barang-masuk/{barang_masuk}/nota', [\App\Http\Controllers\BarangMasukController::class, 'nota'])->name('barang-masuk.nota');
+Route::get('admin/gudang/barang-masuk/{barang_masuk}/excel', [\App\Http\Controllers\BarangMasukController::class, 'excel'])->name('barang-masuk.excel');
 Route::get('admin/gudang/barang-masuk/{barang_masuk}/payment-info', [\App\Http\Controllers\BarangMasukController::class, 'paymentInfo'])->name('barang-masuk.payment-info');
 Route::post('admin/gudang/barang-masuk/{barang_masuk}/payment', [\App\Http\Controllers\BarangMasukController::class, 'storePayment'])->name('barang-masuk.payment.store');
+Route::post('admin/gudang/barang-masuk/{barang_masuk}/bukti-pelunasan', [\App\Http\Controllers\BarangMasukController::class, 'storeSettlementProof'])->name('barang-masuk.settlement-proof.store');
 Route::post('admin/gudang/barang-masuk/validasi-jumlah', [\App\Http\Controllers\BarangMasukController::class, 'validateJumlah'])->name('barang-masuk.validate-jumlah');
 Route::get('admin/gudang/barang-keluar/unit-by-lokasi/{id}', [\App\Http\Controllers\BarangKeluarController::class, 'getUnitsByLokasi'])->name('barang-keluar.unit-by-lokasi');
 Route::get('admin/gudang/barang-keluar/pekerjaan-by-project/{id}', [\App\Http\Controllers\BarangKeluarController::class, 'getPekerjaanByProject'])->name('barang-keluar.pekerjaan-by-project');

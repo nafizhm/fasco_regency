@@ -27,7 +27,7 @@
             <button type="button" class="btn btn-outline-secondary mb-2" onclick="window.print()">Cetak</button>
         </form>
         <h5>{{ $start->translatedFormat('d M Y') }} – {{ $start->addDays(5)->translatedFormat('d M Y') }}</h5>
-        <p class="text-muted no-print">Isi jam (contoh 07:30) atau M = masuk, ½ / 0.5 = setengah hari, I = izin, S = sakit, A = alpa, L = libur. Jam/M dihitung 1 hari. Kosong tidak dihitung. Tekan Tab untuk pindah sel.</p>
+        <p class="text-muted no-print">Isi jam (contoh 07:30) atau M = masuk, ½ / 0.5 = setengah hari, I = izin, S = sakit, A = alpa, L = libur, PL = Proyek Lain (keterangan saja, tidak menambah jumlah masuk atau gaji). Jam/M dihitung 1 hari. Kosong tidak dihitung. Tekan Tab untuk pindah sel.</p>
         <p class="small text-muted no-print">Gaji memakai tarif saat pertama kali rekap pekan disimpan. Isi gaji di Data Tukang sebelum menyimpan rekap pertama. Tambahan Gaji adalah bonus sekali untuk pekan ini. Total = jumlah masuk ? gaji/hari + tambahan gaji.</p>
         <div class="no-print mb-3" id="save-status" role="status">{{ $week ? 'Rekap pekan sudah tersimpan.' : 'Pekan ini belum disimpan.' }}</div>
         <div class="table-responsive"><table class="table table-bordered table-sm absen-table">
@@ -59,7 +59,7 @@
             <tfoot><tr><th colspan="11" class="text-right">TOTAL GAJI TUKANG</th><th class="text-right text-nowrap" id="grand-total">Rp0</th></tr></tfoot>
         </table></div>
         @if($workers->isEmpty())<p>Belum ada data tukang. Tambahkan melalui <a href="{{ route('tukang.index') }}">Data Tukang</a>.</p>@endif
-        <datalist id="attendance-options"><option value="M">Masuk</option><option value="½">Setengah hari</option><option value="I">Izin</option><option value="S">Sakit</option><option value="A">Alpa</option><option value="L">Libur</option></datalist>
+        <datalist id="attendance-options"><option value="M">Masuk</option><option value="½">Setengah hari</option><option value="I">Izin</option><option value="S">Sakit</option><option value="A">Alpa</option><option value="L">Libur</option><option value="PL">Proyek Lain</option></datalist>
         @if($canSave && $workers->isNotEmpty())<button class="btn btn-primary mt-3 no-print" id="save-week">Simpan Absensi Pekan</button>@endif
     </div></div></section>
 </div>
@@ -77,7 +77,7 @@ $(function() {
         return v;
     }
     function units(v) { return v === '½' || v === '0.5' ? 0.5 : (v === 'M' || /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? 1 : 0); }
-    function valid(v) { return /^(|M|I|S|A|L|½|0\.5|([01]\d|2[0-3]):[0-5]\d)$/.test(v); }
+    function valid(v) { return /^(|M|I|S|A|L|PL|½|0\.5|([01]\d|2[0-3]):[0-5]\d)$/.test(v); }
     function calculate() {
         let total = 0;
         $('[data-worker]').each(function() {

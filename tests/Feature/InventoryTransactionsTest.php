@@ -158,6 +158,110 @@ class InventoryTransactionsTest extends TestCase
         $this->assertDatabaseCount('barang_masuk_pembayaran', 2);
     }
 
+    public function test_incoming_excel_download_contains_details_totals_and_payments_and_requires_access(): void
+    {
+        $this->mock(\App\Services\InventoryCompany::class, function ($mock) {
+            $mock->shouldReceive('details')->once()->andReturn([
+                'nama_perusahaan' => 'Perusahaan Test', 'alamat' => 'Malang', 'telp' => '0341000000',
+            ]);
+        });
+        $id = $this->createIncoming();
+        DB::table('barang')->where('id', 1)->update(['nama' => '=1+1']);
+        $this->postJson(route('barang-masuk.payment.store', $id), [
+            'tanggal_pembayaran' => '2026-11-02', 'jumlah_bayar' => '200.000',
+            'keterangan_pembayaran' => 'Pembayaran awal',
+        ])->assertOk();
+        $this->get(route('barang-masuk.show', $id))->assertOk()->assertSee('Cetak Excel')
+            ->assertSee(route('barang-masuk.excel', $id), false);
+        $response = $this->get(route('barang-masuk.excel', $id))->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertDownload('BM-'.str_pad((string) $id, 5, '0', STR_PAD_LEFT).'.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'incoming_excel_');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $book->getActiveSheet();
+            $this->assertSame('Supplier Semen', $sheet->getCell('C8')->getValue());
+            $this->assertSame('=1+1', $sheet->getCell('B14')->getValue());
+            $this->assertSame('s', $sheet->getCell('B14')->getDataType());
+            $this->assertSame(10, $sheet->getCell('C14')->getValue());
+            $this->assertSame(50000, $sheet->getCell('E14')->getValue());
+            $this->assertSame(500000, $sheet->getCell('F14')->getValue());
+            $this->assertSame(500000, $sheet->getCell('F15')->getValue());
+            $this->assertSame(200000, $sheet->getCell('F16')->getValue());
+            $this->assertSame(300000, $sheet->getCell('F17')->getValue());
+            $this->assertSame(200000, $sheet->getCell('B22')->getValue());
+            $this->assertSame('Pembayaran awal', $sheet->getCell('C22')->getValue());
+            $book->disconnectWorksheets();
+        } finally {
+            @unlink($path);
+        }
+        DB::table('hak_akses')->update(['lihat' => 0]);
+        $this->get(route('barang-masuk.excel', $id))->assertForbidden();
+    }
+
+    public function test_settlement_proofs_can_be_added_without_changing_paid_purchase_or_stock(): void
+    {
+        $id = $this->createIncoming();
+        $this->postJson(route('barang-masuk.payment.store', $id), [
+            'tanggal_pembayaran' => '2026-11-02', 'jumlah_bayar' => '500.000',
+        ])->assertOk();
+        $before = DB::table('barang_masuk')->where('id', $id)->first();
+        $stock = DB::table('barang')->where('id', 1)->value('stok');
+        $files = [];
+        try {
+            foreach (['bukti-pelunasan.pdf', 'bukti-tambahan.pdf'] as $name) {
+                $this->post(route('barang-masuk.settlement-proof.store', $id), [
+                    'bukti_pelunasan' => \Illuminate\Http\UploadedFile::fake()->create($name, 20, 'application/pdf'),
+                ], ['Accept' => 'application/json'])->assertOk();
+                $files = DB::table('barang_masuk_lampiran')->pluck('file_name')->all();
+            }
+            $this->assertCount(2, $files);
+            foreach ($files as $file) $this->assertFileExists(public_path('assets/barang-masuk/lampiran/'.$file));
+            $this->assertDatabaseHas('barang_masuk_lampiran', [
+                'id_barang_masuk' => $id, 'jenis_lampiran' => 'pelunasan', 'file_original_name' => 'bukti-pelunasan.pdf',
+            ]);
+            $this->assertEquals($before, DB::table('barang_masuk')->where('id', $id)->first());
+            $this->assertSame($stock, DB::table('barang')->where('id', 1)->value('stok'));
+            $this->assertDatabaseCount('barang_masuk_pembayaran', 1);
+            $this->getJson(route('barang-masuk.payment-info', $id))->assertOk()
+                ->assertJsonCount(2, 'data.bukti_pelunasan')
+                ->assertJsonPath('data.bukti_pelunasan.0.name', 'bukti-pelunasan.pdf');
+            $this->get(route('barang-masuk.show', $id))->assertOk()->assertSee('Bukti Pelunasan');
+            $this->getJson(route('barang-masuk.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+                ->assertOk()->assertSee('btn-upload-settlement-proof');
+            $this->get(route('barang-masuk.index'))->assertOk()->assertSee('Upload Bukti Pelunasan');
+        } finally {
+            foreach ($files as $file) @unlink(public_path('assets/barang-masuk/lampiran/'.$file));
+        }
+    }
+
+    public function test_settlement_upload_rejects_unpaid_purchases_invalid_files_and_unauthorized_users(): void
+    {
+        $id = $this->createIncoming();
+        $url = route('barang-masuk.settlement-proof.store', $id);
+        $proof = fn () => \Illuminate\Http\UploadedFile::fake()->create('bukti.pdf', 20, 'application/pdf');
+        $this->post($url, ['bukti_pelunasan' => $proof()], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('bukti_pelunasan');
+        $this->getJson(route('barang-masuk.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertDontSee('btn-upload-settlement-proof');
+        DB::table('barang_masuk')->where('id', $id)->update(['terbayar' => 500000]);
+        $this->postJson($url, [])->assertUnprocessable()->assertJsonValidationErrors('bukti_pelunasan');
+        foreach ([['bad.txt', 20, 'text/plain'], ['large.pdf', 2049, 'application/pdf']] as [$name, $size, $mime]) {
+            $this->post($url, ['bukti_pelunasan' => \Illuminate\Http\UploadedFile::fake()->create($name, $size, $mime)],
+                ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('bukti_pelunasan');
+        }
+        DB::table('barang_masuk')->where('id', $id)->update(['total_harga' => 0]);
+        $this->post($url, ['bukti_pelunasan' => $proof()], ['Accept' => 'application/json'])->assertUnprocessable();
+        DB::table('barang_masuk')->where('id', $id)->update(['total_harga' => 500000]);
+        DB::table('hak_akses')->update(['edit' => 0]);
+        $this->post($url, ['bukti_pelunasan' => $proof()], ['Accept' => 'application/json'])->assertForbidden();
+        $this->getJson(route('barang-masuk.index'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertDontSee('btn-upload-settlement-proof');
+        $this->assertDatabaseCount('barang_masuk_lampiran', 0);
+        $this->assertDatabaseCount('barang_masuk_pembayaran', 0);
+    }
+
     public function test_server_checks_inventory_permissions_for_writes_and_reads(): void
     {
         $id = $this->createIncoming();
