@@ -48,12 +48,26 @@ class ConstructionReportController extends Controller
             ->when($request->status === 'weekly', fn ($query) => $query->where(function ($pending) use ($week) {
                 $pending->whereNull('latest.id')->orWhere('latest.reported_at', '<', $week);
             }))
-            ->select('unit.id', 'unit.kode_kavling', 'unit.nama_cluster', 'location.nama_kavling', 'latest.percentage', 'latest.reported_at', 'latest.notes', 'latest.photos', 'latest.id as report_id')
+            ->select('unit.id', 'unit.kode_kavling', 'unit.nama_cluster', 'unit.construction_due_date', 'location.nama_kavling', 'latest.percentage', 'latest.reported_at', 'latest.notes', 'latest.photos', 'latest.id as report_id')
             ->orderBy('location.nama_kavling')->orderBy('unit.nama_cluster')->orderBy('unit.kode_kavling')->paginate(18)->withQueryString();
         $locations = LokasiKavling::with(['masterSvg', 'kavlingPeta' => fn ($query) => $query->orderBy('kode_kavling')])->orderBy('urutan')->get();
         $progressMap = (clone $latest)->get()->keyBy('unit_id');
         $canUpload = $this->allowed('tambah');
         return view('admin.construction.index', compact('units', 'stats', 'locations', 'progressMap', 'canUpload', 'week'));
+    }
+
+    public function saveDueDate(Request $request, int $unit)
+    {
+        $this->authorizeAccess('tambah');
+        $data = $request->validate(['construction_due_date' => 'present|nullable|date_format:Y-m-d']);
+        DB::transaction(function () use ($unit, $data) {
+            $record = DB::table('kavling_peta')->where('id', $unit)->lockForUpdate()->first();
+            abort_unless($record, 404);
+            DB::table('kavling_peta')->where('id', $unit)->update([
+                'construction_due_date' => $data['construction_due_date'],
+            ]);
+        });
+        return response()->json(['message' => 'Jatuh tempo pembangunan berhasil disimpan.']);
     }
 
     public function history(int $unit)

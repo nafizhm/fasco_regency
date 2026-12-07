@@ -18,6 +18,10 @@ class ConstructionReportTest extends TestCase
     {
         parent::setUp();
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        Schema::create('konfigurasi', fn (Blueprint $table) => $table->id());
+        Schema::create('konfigurasi_media', function (Blueprint $table) {
+            $table->id(); $table->string('jenis_data'); $table->integer('stt_aktif')->default(1);
+        });
         Schema::create('menu', function (Blueprint $table) {
             $table->id();
             $table->string('route_name');
@@ -41,6 +45,7 @@ class ConstructionReportTest extends TestCase
             $table->string('nama_kavling');
             $table->integer('urutan')->default(1);
         });
+        (require database_path('migrations/2026_12_07_010000_add_construction_due_date_to_kavling_peta.php'))->up();
         Schema::create('master_svg', function (Blueprint $table) {
             $table->id();
             $table->integer('id_lokasi');
@@ -71,6 +76,48 @@ class ConstructionReportTest extends TestCase
             File::deleteDirectory(storage_path('app/construction-uploads/'.$id));
         }
         parent::tearDown();
+    }
+
+    public function test_due_date_is_saved_changed_and_cleared_with_permissions_and_validation(): void
+    {
+        $url = route('construction.due-date', 1);
+        $this->postJson($url, ['construction_due_date' => '2026-12-10'])->assertOk();
+        $this->assertDatabaseHas('kavling_peta', ['id' => 1, 'construction_due_date' => '2026-12-10']);
+        $this->get(route('construction.index'))->assertOk()->assertSee('Ubah jatuh tempo')->assertSee('10 Des 2026');
+        $this->postJson($url, ['construction_due_date' => '2026-12-15'])->assertOk();
+        $this->assertDatabaseHas('kavling_peta', ['id' => 1, 'construction_due_date' => '2026-12-15']);
+        foreach (['2026-02-30', 'not-a-date'] as $bad) {
+            $this->postJson($url, ['construction_due_date' => $bad])->assertUnprocessable()->assertJsonValidationErrors('construction_due_date');
+        }
+        $this->postJson($url, [])->assertUnprocessable();
+        $this->postJson($url, ['construction_due_date' => null])->assertOk();
+        $this->assertDatabaseHas('kavling_peta', ['id' => 1, 'construction_due_date' => null]);
+        $this->postJson(route('construction.due-date', 999), ['construction_due_date' => '2026-12-10'])->assertNotFound();
+        DB::table('hak_akses')->update(['tambah' => 0]);
+        $this->postJson($url, ['construction_due_date' => '2026-12-10'])->assertForbidden();
+        $this->get(route('construction.index'))->assertOk()->assertDontSee('data-build-due-date', false);
+    }
+
+    public function test_only_unfinished_units_past_the_due_date_have_red_cards(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-07 00:01:00', 'Asia/Jakarta'));
+        foreach ([1 => '2026-12-06', 2 => '2026-12-07', 3 => '2026-12-08', 4 => null, 5 => '2026-12-06'] as $id => $due) {
+            DB::table('kavling_peta')->updateOrInsert(['id' => $id], [
+                'id_lokasi' => 1, 'kode_kavling' => 'A-0'.$id, 'construction_due_date' => $due,
+            ]);
+        }
+        DB::table('construction_reports')->insert([
+            'unit_id' => 5, 'upload_id' => (string) \Illuminate\Support\Str::uuid(),
+            'user_id' => 1, 'reported_at' => '2026-12-05', 'percentage' => 100,
+            'notes' => 'Selesai', 'photos' => '[]',
+        ]);
+        $response = $this->get(route('construction.index'))->assertOk();
+        $response->assertSee('class="build-unit is-overdue" data-construction-unit="1"', false)
+            ->assertSee('Melewati jatuh tempo');
+        foreach ([2, 3, 4, 5] as $id) {
+            $response->assertDontSee('class="build-unit is-overdue" data-construction-unit="'.$id.'"', false);
+        }
+        $this->travelBack();
     }
 
     private function printableReports(): void

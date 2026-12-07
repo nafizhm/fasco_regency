@@ -146,6 +146,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('admin/progres-pembangunan')->name('construction.')->controller(\App\Http\Controllers\ConstructionReportController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/units/{unit}/history', 'history')->name('history');
+        Route::post('/units/{unit}/due-date', 'saveDueDate')->whereNumber('unit')->name('due-date');
         Route::get('/units/{unit}/print', 'printUnit')->whereNumber('unit')->name('print');
         Route::post('/uploads', 'begin')->name('begin');
         Route::post('/uploads/{id}/photos/{photo}', 'chunk')->whereNumber('photo')->name('chunk');
