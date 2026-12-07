@@ -548,3 +548,14 @@ UPDATE `pengeluaran` p SET p.created_by = (
 INSERT INTO `migrations` (`migration`, `batch`)
 SELECT '2026_12_03_000000_add_finance_creators', (SELECT COALESCE(MAX(m.batch), 0) + 1 FROM `migrations` m)
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_12_03_000000_add_finance_creators');
+-- 7 Desember 2026: SQL hapus permanen khusus Rosita tersedia terpisah di
+-- database/sql/2026-12-07-delete-rosita.sql (default ROLLBACK).
+-- Tidak dieksekusi otomatis dalam paket kumulatif karena merupakan penghapusan data khusus.
+-- 7 Desember 2026: script khusus hapus Rosita memakai SELECT INTO ... FOR UPDATE
+-- agar phpMyAdmin tidak menambahkan LIMIT setelah klausa penguncian.
+
+-- Koreksi 7 Desember 2026: SELECT INTO masih terkena pagination phpMyAdmin.
+-- Script khusus Rosita sekarang mengunci customer dengan UPDATE customer SET id=id.
+-- Diuji menjalankan seluruh 29 statement pada MySQL 8.0.30 dengan ROLLBACK,
+-- termasuk simulasi tambahan LIMIT 0,25 pada setiap SELECT; lulus.
+-- Snapshot seluruh 23 tabel sebelum/sesudah uji sama; tidak ada penghapusan permanen.

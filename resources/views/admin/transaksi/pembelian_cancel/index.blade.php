@@ -120,7 +120,7 @@
                                         <span class="input-group-text">Rp.</span>
                                     </div>
                                     <input name="nominal_utj" id="nominal_utj" class="form-control format-number"
-                                        type="text" readonly>
+                                        type="text" inputmode="numeric" readonly>
                                 </div>
                             </div>
                         </div>
@@ -142,7 +142,7 @@
                                         <span class="input-group-text">Rp.</span>
                                     </div>
                                     <input name="biaya_admin" class="form-control format-number" type="text"
-                                        id="biaya_admin" value="0">
+                                        id="biaya_admin" inputmode="numeric" value="0">
                                 </div>
                             </div>
                         </div>
@@ -154,7 +154,7 @@
                                         <span class="input-group-text">Rp.</span>
                                     </div>
                                     <input name="jumlah_bayar" class="form-control format-number" type="text"
-                                        id="jumlah_bayar" value="0">
+                                        id="jumlah_bayar" inputmode="numeric" value="0">
                                 </div>
                             </div>
                         </div>
@@ -415,6 +415,9 @@
             $('.invalid-feedback').remove();
 
             let formData = new FormData(this);
+            ['biaya_admin', 'jumlah_bayar'].forEach(function(field) {
+                formData.set(field, $('#' + field).val().replace(/\./g, ''));
+            });
             formData.append('_method', method);
 
             $.ajax({
@@ -423,6 +426,8 @@
                 data: formData,
                 contentType: false,
                 processData: false,
+                dataType: 'json',
+                timeout: 60000,
                 success: function(response) {
                     $('#modalForm').modal('hide');
                     audio.play();
@@ -444,7 +449,7 @@
                             positionClass: "toast-bottom-right",
                         });
 
-                        let errors = xhr.responseJSON.errors;
+                        let errors = xhr.responseJSON?.errors || {};
                         $.each(errors, function(key, val) {
                             let input = $('#' + key);
                             input.addClass('is-invalid');
@@ -458,7 +463,17 @@
                         spinner.addClass('d-none');
                         btnText.text('Simpan');
                         submitBtn.prop('disabled', false);
+                    } else {
+                        toastr.error(xhr.status === 419 ?
+                            'Sesi telah berakhir. Muat ulang halaman dan login kembali.' :
+                            'Pembatalan belum dapat diproses. Muat ulang halaman untuk memeriksa hasil sebelum mencoba kembali.',
+                            'GAGAL!');
                     }
+                },
+                complete: function() {
+                    spinner.addClass('d-none');
+                    btnText.text('Simpan');
+                    submitBtn.prop('disabled', false);
                 }
             });
         });
@@ -494,7 +509,9 @@
                             url: form.attr('action'),
                             method: 'POST',
                             data: form.serialize(),
+                            timeout: 60000,
                             success: function() {
+                                resolve(true);
                                 audio.play();
                                 toastr.success("Pembelian Cancel telah dibatalkan!",
                                     "BERHASIL", {
@@ -508,6 +525,7 @@
                                 Swal.close();
                             },
                             error: function() {
+                                resolve(false);
                                 audio.play();
                                 toastr.error("Gagal menghapus data.", "GAGAL!", {
                                     progressBar: true,

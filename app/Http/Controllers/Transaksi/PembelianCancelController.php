@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use TCPDF;
 use Yajra\DataTables\DataTables;
 
@@ -111,10 +112,10 @@ class PembelianCancelController extends Controller
     {
         $request->validate([
             'tgl_batal'        => 'required',
-            'id_customer'      => 'required',
+            'id_customer'      => 'required|integer|exists:customer,id',
             'keterangan_batal' => 'required',
-            'biaya_admin'      => 'required',
-            'jumlah_bayar'     => 'required',
+            'biaya_admin'      => ['required', 'regex:/^[0-9]+$/'],
+            'jumlah_bayar'     => ['required', 'regex:/^[0-9]+$/'],
             'id_bank'          => 'nullable',
             'id_bank_tujuan'   => 'nullable',
             'no_rekening'      => 'nullable',
@@ -134,7 +135,25 @@ class PembelianCancelController extends Controller
         DB::beginTransaction();
         try {
 
-            $customer = Customer::with('kavling', 'lokasi')->find($request->id_customer);
+            $customer = Customer::with('kavling', 'lokasi')->lockForUpdate()->find($request->id_customer);
+
+            if (! $customer || $customer->stt_arsip) {
+                throw ValidationException::withMessages([
+                    'id_customer' => 'Customer tidak ditemukan atau sudah diarsipkan. Muat ulang halaman untuk memperbarui daftar customer.',
+                ]);
+            }
+
+            if (! $customer->kavling) {
+                throw ValidationException::withMessages([
+                    'id_customer' => 'Customer ' . $customer->nama_lengkap . ' belum terhubung ke kavling. Periksa dan lengkapi kavling di menu Customer sebelum melakukan pembatalan.',
+                ]);
+            }
+
+            if (! $customer->lokasi) {
+                throw ValidationException::withMessages([
+                    'id_customer' => 'Data cluster customer belum lengkap. Periksa dan lengkapi cluster di menu Customer sebelum melakukan pembatalan.',
+                ]);
+            }
 
             $lampiran_bukti_filename = null;
             if ($request->hasFile('lampiran_bukti')) {
@@ -183,7 +202,10 @@ class PembelianCancelController extends Controller
                 'success' => true,
             ], 200);
 
-        } catch (\Exception $e) {
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
+        } catch (\Throwable $e) {
 
             DB::rollBack();
             Log::error($e->getMessage());
