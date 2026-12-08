@@ -25,10 +25,23 @@ class PengeluaranController extends Controller
         $permissions = HakAksesController::getUserPermissions();
 
         if ($request->ajax()) {
+            $request->validate([
+                'tanggal_awal' => ['nullable', 'date_format:Y-m-d'],
+                'tanggal_akhir' => ['nullable', 'date_format:Y-m-d', ...($request->filled('tanggal_awal') ? ['after_or_equal:tanggal_awal'] : [])],
+            ], [
+                'tanggal_akhir.after_or_equal' => 'Tanggal akhir harus sama dengan atau setelah tanggal awal.',
+            ]);
+
             $data = Pengeluaran::ownedByCurrentUser()->orderByDesc('tanggal');
 
             if ($request->filled('filter_tanggal')) {
                 $data->whereDate('tanggal', $request->filter_tanggal);
+            }
+            if ($request->filled('tanggal_awal')) {
+                $data->whereDate('tanggal', '>=', $request->tanggal_awal);
+            }
+            if ($request->filled('tanggal_akhir')) {
+                $data->whereDate('tanggal', '<=', $request->tanggal_akhir);
             }
             
             return DataTables::of($data)

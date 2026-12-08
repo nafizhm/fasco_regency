@@ -81,6 +81,39 @@ class FinanceOwnershipTest extends \Tests\TestCase
         }
     }
 
+    public function test_income_and_expense_period_filters_include_boundaries_and_preserve_ownership(): void
+    {
+        foreach (['pemasukan', 'pengeluaran'] as $table) {
+            DB::table($table)->where('created_by', 10)->delete();
+            foreach (['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'] as $index => $date) {
+                DB::table($table)->insert(['id' => $index + 1, 'created_by' => 10,
+                    'tanggal' => $date, 'nominal' => 100, 'keterangan' => $index === 1 ? 'Pilihan' : 'Lainnya']);
+            }
+            foreach ([
+                ['tanggal_awal=2026-12-02&tanggal_akhir=2026-12-03', [2, 3]],
+                ['tanggal_awal=2026-12-03', [3, 4]],
+                ['tanggal_akhir=2026-12-02', [1, 2]],
+                ['tanggal_awal=2026-12-02&tanggal_akhir=2026-12-02', [2]],
+                ['tanggal_awal=2026-12-02&tanggal_akhir=2026-12-03&search[value]=Pilihan', [2]],
+                ['tanggal_awal=2026-12-05', []],
+                ['', [1, 2, 3, 4]],
+            ] as [$query, $expected]) {
+                $this->app->forgetInstance('datatables.request');
+                $response = $this->getJson('/_test/'.$table.'?'.$query, ['X-Requested-With' => 'XMLHttpRequest'])
+                    ->assertOk()->assertJsonMissingPath('error')->assertJsonPath('recordsFiltered', count($expected));
+                $this->assertEqualsCanonicalizing($expected, array_column($response->json('data'), 'id'));
+            }
+            foreach ([
+                'tanggal_awal=invalid' => 'tanggal_awal',
+                'tanggal_akhir=2026-02-30' => 'tanggal_akhir',
+                'tanggal_awal=2026-12-03&tanggal_akhir=2026-12-02' => 'tanggal_akhir',
+            ] as $query => $field) {
+                $this->getJson('/_test/'.$table.'?'.$query, ['X-Requested-With' => 'XMLHttpRequest'])
+                    ->assertUnprocessable()->assertJsonValidationErrors($field);
+            }
+        }
+    }
+
     public function test_other_users_and_unknown_owners_cannot_be_accessed_by_direct_url(): void
     {
         foreach (['pemasukan', 'pengeluaran'] as $table) {

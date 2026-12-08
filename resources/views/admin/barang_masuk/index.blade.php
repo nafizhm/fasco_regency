@@ -212,22 +212,22 @@
                     {
                         data: 'supplier',
                         name: 'supplier',
-                        searchable: false
+                        searchable: true
                     },
                     {
                         data: 'detail_barang',
                         name: 'detail_barang',
-                        searchable: false
+                        searchable: true
                     },
                     {
                         data: 'total_harga',
                         name: 'total_harga',
-                        searchable: false
+                        searchable: true
                     },
                     {
                         data: 'status_pembayaran',
                         name: 'status_pembayaran',
-                        searchable: false,
+                        searchable: true,
                         className: 'text-center'
                     },
                     {

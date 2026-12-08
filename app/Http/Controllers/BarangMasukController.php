@@ -40,6 +40,22 @@ class BarangMasukController extends Controller
 
             return DataTables::of($data)
                 ->addIndexColumn()
+                ->filterColumn('nomor_pengajuan', function ($query, $keyword) {
+                    $query->whereHas('pengajuanPembelian', fn ($purchase) => $purchase->where('nomor', 'like', '%'.$keyword.'%'));
+                })
+                ->filterColumn('supplier', function ($query, $keyword) {
+                    $query->whereHas('supplier', fn ($supplier) => $supplier->where('nama', 'like', '%'.$keyword.'%'));
+                })
+                ->filterColumn('detail_barang', function ($query, $keyword) {
+                    $query->whereHas('detail.barang', fn ($barang) => $barang->where('nama', 'like', '%'.$keyword.'%'));
+                })
+                ->filterColumn('total_harga', function ($query, $keyword) {
+                    $keyword = preg_replace('/^(?:rp\.?\s*)/i', '', trim($keyword));
+                    $query->where('total_harga', 'like', '%'.str_replace('.', '', $keyword).'%');
+                })
+                ->filterColumn('status_pembayaran', function ($query, $keyword) {
+                    $query->whereRaw("LOWER(CASE WHEN total_harga > 0 AND terbayar >= total_harga THEN 'Lunas' WHEN terbayar > 0 THEN 'Belum Lunas' ELSE 'Belum Dibayar' END) LIKE ?", ['%'.mb_strtolower($keyword).'%']);
+                })
                 ->addColumn('nomor_pengajuan', fn ($row) => $row->pengajuanPembelian?->nomor ?? '-')
                 ->addColumn('tanggal', function ($row) {
                     return Carbon::parse($row->tanggal)->translatedFormat('d F Y');

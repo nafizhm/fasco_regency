@@ -32,9 +32,18 @@
                                 <div class="row mb-3 align-items-center">
                                     <div class="col-lg-2 col-md-4 mb-2 mb-md-0">
                                         <fieldset class="form-group mb-0">
-                                            <input type="date" class="form-control" id="filter_tanggal"
-                                                name="filter_tanggal" required>
+                                            <label for="tanggal_awal">Tanggal Awal</label>
+                                            <input type="date" class="form-control" id="tanggal_awal" name="tanggal_awal">
                                         </fieldset>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 mb-2 mb-md-0">
+                                        <fieldset class="form-group mb-0">
+                                            <label for="tanggal_akhir">Tanggal Akhir</label>
+                                            <input type="date" class="form-control" id="tanggal_akhir" name="tanggal_akhir">
+                                        </fieldset>
+                                    </div>
+                                    <div class="col-lg-2 col-md-4 mb-2 mb-md-0">
+                                        <button type="button" class="btn btn-outline-secondary" id="reset-periode">Reset Periode</button>
                                     </div>
                                     <div class="col-lg-4 col-md-6">
                                         <div class="card border-danger mb-0">
@@ -418,7 +427,8 @@
                 ajax: {
                     url: "{{ route('pengeluaran.index') }}",
                     data: function(d) {
-                        d.filter_tanggal = $('#filter_tanggal').val();
+                        d.tanggal_awal = $('#tanggal_awal').val();
+                        d.tanggal_akhir = $('#tanggal_akhir').val();
                     }
                 },
                 columns: [{
@@ -468,7 +478,20 @@
                     }
                 }, ]
             });
-            $('#filter_tanggal').on('change', function() {
+            $('#tanggal_awal, #tanggal_akhir').on('change', function() {
+                var awal = $('#tanggal_awal').val();
+                var akhir = $('#tanggal_akhir').val();
+                $('#tanggal_akhir').attr('min', awal);
+                var akhirInput = document.getElementById('tanggal_akhir');
+                akhirInput.setCustomValidity(awal && akhir && akhir < awal
+                    ? 'Tanggal akhir harus sama dengan atau setelah tanggal awal.' : '');
+                if (!akhirInput.reportValidity()) return;
+                table.ajax.reload();
+            });
+            $('#reset-periode').on('click', function() {
+                $('#tanggal_awal, #tanggal_akhir').val('');
+                $('#tanggal_akhir').removeAttr('min');
+                document.getElementById('tanggal_akhir').setCustomValidity('');
                 table.ajax.reload();
             });
         });

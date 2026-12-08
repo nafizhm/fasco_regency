@@ -74,6 +74,34 @@ class InventoryTransactionsTest extends TestCase
         return (int) BarangMasuk::latest('id')->value('id');
     }
 
+    public function test_incoming_table_searches_related_columns_and_formatted_totals(): void
+    {
+        $id = $this->createIncoming();
+        BarangMasuk::create(['id_supplier' => 1, 'tanggal' => '2026-11-02', 'total_harga' => 123000,
+            'jum_item' => 0, 'terbayar' => 123000, 'status' => 1]);
+        $columns = collect(['tanggal', 'nomor_pengajuan', 'supplier', 'detail_barang', 'total_harga', 'status_pembayaran'])
+            ->map(fn ($name) => ['data' => $name, 'name' => $name, 'searchable' => $name !== 'tanggal' ? 'true' : 'false',
+                'orderable' => 'false', 'search' => ['value' => '', 'regex' => 'false']])->all();
+
+        foreach (['PP-TEST', 'Semen Gudang', '500.000', 'Rp. 500.000', 'Belum Dibayar', 'tidak-ada-hasil', 'Supplier Semen', ''] as $keyword) {
+            $this->app->forgetInstance('datatables.request');
+            $expectedCount = match ($keyword) {
+                'tidak-ada-hasil' => 0,
+                'Supplier Semen', '' => 2,
+                default => 1,
+            };
+            $response = $this->getJson(route('barang-masuk.index').'?'.http_build_query([
+                'draw' => 1, 'start' => 0, 'length' => 10, 'columns' => $columns,
+                'search' => ['value' => $keyword, 'regex' => 'false'],
+            ]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+                ->assertJsonMissingPath('error')->assertJsonPath('recordsTotal', 2)
+                ->assertJsonPath('recordsFiltered', $expectedCount)->assertJsonCount($expectedCount, 'data');
+            if ($expectedCount === 1) {
+                $response->assertJsonPath('data.0.id', $id);
+            }
+        }
+    }
+
     public function test_incoming_nota_opens_as_pdf_with_receipt_filename_and_requires_access(): void
     {
         $this->mock(\App\Services\InventoryCompany::class, function ($mock) {
