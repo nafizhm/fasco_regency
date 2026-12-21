@@ -70,7 +70,7 @@ class RekapKprTest extends TestCase
 
     public function test_crud_grouping_filters_and_optional_dates(): void
     {
-        $this->get(route('rekap-kpr.index'))->assertOk()->assertSee('DATA USER KPR NAUFAL GROUP')->assertSee('USER KPR BRI')->assertSee('USER KPR BSN');
+        $this->get(route('rekap-kpr.index'))->assertOk()->assertSee('DATA USER KPR NAUFAL GROUP')->assertSee('Belum ada data rekap KPR')->assertDontSee('USER KPR BRI')->assertDontSee('USER KPR BSN');
         $this->get(route('rekap-kpr.create'))->assertOk()->assertViewIs('admin.rekap_kpr.form');
         $this->post(route('rekap-kpr.store'), $this->payload())->assertRedirect(route('rekap-kpr.index'));
         $data = RekapKpr::firstOrFail();
@@ -81,6 +81,7 @@ class RekapKprTest extends TestCase
         $this->get(route('rekap-kpr.show', $data->id))->assertOk()->assertSee('Biru 18');
         $this->get(route('rekap-kpr.edit', $data->id))->assertOk()->assertSee('YENI');
         $input = $this->payload();
+        DB::table('bank_kpr')->insert(['nama' => 'BNI']);
         $input['bank'] = 'BNI';
         $input['nama_user'] = 'FABIA HULWA';
         $input['tandai_merah'] = '0';
@@ -113,5 +114,52 @@ class RekapKprTest extends TestCase
         DB::table('hak_akses')->update(['lihat' => 0]);
         $this->get(route('rekap-kpr.index'))->assertForbidden();
         $this->get(route('rekap-kpr.show',1))->assertForbidden();
+    }
+
+    public function test_bank_options_use_only_master_and_reject_unknown_bank(): void
+    {
+        RekapKpr::create(array_merge($this->payload(), ['bank' => 'BANK LAMA']));
+        DB::table('bank_kpr')->insert(['nama' => 'Bank Baru']);
+        $this->get(route('rekap-kpr.create'))->assertOk()
+            ->assertViewHas('banks', ['BRI', 'BANK BARU'])
+            ->assertSee('select id="bank"', false)->assertDontSee('BANK LAMA');
+        $this->get(route('rekap-kpr.index'))->assertOk()
+            ->assertViewHas('banks', ['BRI', 'BANK BARU'])
+            ->assertSee('USER KPR BANK LAMA')->assertDontSee('USER KPR BRI');
+        $input = array_merge($this->payload(), ['bank' => 'BANK LAMA']);
+        $this->postJson(route('rekap-kpr.store'), $input)->assertUnprocessable()->assertJsonValidationErrors('bank');
+        $this->putJson(route('rekap-kpr.update', RekapKpr::first()->id), $input)
+            ->assertUnprocessable()->assertJsonValidationErrors('bank');
+    }
+
+    public function test_empty_filtered_groups_are_hidden_in_report_and_pdf(): void
+    {
+        $this->post(route('rekap-kpr.store'), $this->payload())->assertRedirect();
+        DB::table('bank_kpr')->insert(['nama' => 'BNI']);
+        $this->get(route('rekap-kpr.index', ['q' => 'tidak ditemukan']))->assertOk()
+            ->assertViewHas('groups', fn ($groups) => $groups->isEmpty())->assertDontSee('USER KPR BRI');
+        $this->get(route('rekap-kpr.index', ['bank' => 'BNI']))->assertOk()
+            ->assertViewHas('groups', fn ($groups) => $groups->isEmpty())->assertDontSee('USER KPR BNI');
+        $html = view('admin.rekap_kpr.pdf', [
+            'groups' => collect(), 'items' => collect(), 'bank' => 'BNI', 'q' => '',
+        ])->render();
+        $this->assertStringNotContainsString('USER KPR BNI', $html);
+        $this->assertStringContainsString('Belum ada data rekap KPR', $html);
+        $this->get(route('rekap-kpr.pdf'))->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_sync_sql_adds_missing_banks_without_duplicates_or_changing_rekap(): void
+    {
+        DB::table('bank_kpr')->insert(['nama' => 'Bank Lama']);
+        foreach (['bri', ' BANK LAMA ', 'Bank Baru', ' BANK BARU ', ''] as $bank) {
+            RekapKpr::create(array_merge($this->payload(), ['bank' => $bank]));
+        }
+        $before = RekapKpr::all()->toArray();
+        $sql = file_get_contents(database_path('sql/2026-12-21-sync-rekap-kpr-banks.sql'));
+        DB::unprepared($sql);
+        DB::unprepared($sql);
+        $this->assertDatabaseCount('bank_kpr', 3);
+        $this->assertDatabaseHas('bank_kpr', ['nama' => 'BANK BARU']);
+        $this->assertSame($before, RekapKpr::all()->toArray());
     }
 }

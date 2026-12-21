@@ -7,6 +7,7 @@ use App\Models\RekapKpr;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class RekapKprController extends Controller
 {
@@ -20,7 +21,7 @@ class RekapKprController extends Controller
 
     private function banks(): array
     {
-        return collect(RekapKpr::BANK)->merge(BankKPR::pluck('nama'))->merge(RekapKpr::distinct()->pluck('bank'))
+        return BankKPR::orderBy('nama')->pluck('nama')
             ->map(fn ($name) => mb_strtoupper(trim($name)))->filter()->unique()->values()->all();
     }
 
@@ -52,7 +53,7 @@ class RekapKprController extends Controller
                     $query->orWhere($field, 'like', '%'.$q.'%');
                 }
             }))->orderBy('id')->get()->groupBy('bank');
-        $groups = collect($bank ? [$bank] : RekapKpr::BANK)->merge($items->keys())->unique();
+        $groups = $items->keys();
 
         return compact('items', 'groups', 'bank', 'q');
     }
@@ -61,7 +62,7 @@ class RekapKprController extends Controller
     {
         $this->authorizeInventory('rekap-kpr.index', 'tambah');
 
-        return view('admin.rekap_kpr.form', ['data' => new RekapKpr(['bank' => 'BRI', 'perumahan' => 'FR']), 'banks' => $this->banks()]);
+        return view('admin.rekap_kpr.form', ['data' => new RekapKpr(['perumahan' => 'FR']), 'banks' => $this->banks()]);
     }
 
     public function edit($id)
@@ -91,11 +92,14 @@ class RekapKprController extends Controller
     private function save(Request $request, $id = null)
     {
         $this->authorizeInventory('rekap-kpr.index', $id ? 'edit' : 'tambah');
+        if (is_string($request->input('bank'))) {
+            $request->merge(['bank' => mb_strtoupper(trim($request->input('bank')))]);
+        }
         $values = $request->validate([
-            'bank' => 'required|string|max:100', 'nama_user' => 'required|string|max:255', 'blok' => 'nullable|string|max:100',
+            'bank' => ['required', 'string', 'max:100', Rule::in($this->banks())], 'nama_user' => 'required|string|max:255', 'blok' => 'nullable|string|max:100',
             'tanggal_booking' => 'nullable|date_format:Y-m-d', 'tanggal_itj' => 'nullable|date_format:Y-m-d', 'tanggal_masuk' => 'nullable|date_format:Y-m-d',
             'keterangan' => 'nullable|string|max:5000', 'perumahan' => 'required|string|max:150', 'tandai_merah' => 'nullable|boolean',
-        ]);
+        ], ['bank.in' => 'Pilih bank yang terdaftar di master Bank KPR.']);
         $values['bank'] = mb_strtoupper(trim($values['bank']));
         $values['tandai_merah'] = $request->boolean('tandai_merah');
         $data = $id ? RekapKpr::findOrFail($id) : new RekapKpr;

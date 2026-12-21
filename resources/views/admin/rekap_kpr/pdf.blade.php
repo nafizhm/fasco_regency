@@ -21,7 +21,7 @@
 <body>
     <h1>DATA USER KPR NAUFAL GROUP</h1>
     <div class="filters">Bank: {{ $bank ?: 'Semua Bank' }} @if($q !== '') | Pencarian: {{ $q }} @endif</div>
-    @foreach($groups as $group)
+    @forelse($groups as $group)
         <table>
             <colgroup><col style="width:5%"><col style="width:20%"><col style="width:8%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:25%"><col style="width:12%"></colgroup>
             <thead>
@@ -42,6 +42,8 @@
                 @endforelse
             </tbody>
         </table>
-    @endforeach
+    @empty
+        <p>Belum ada data rekap KPR sesuai filter.</p>
+    @endforelse
 </body>
 </html>

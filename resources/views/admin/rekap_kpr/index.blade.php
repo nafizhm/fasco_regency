@@ -9,7 +9,7 @@
 <a class="btn btn-secondary" href="{{ route('rekap-kpr.pdf', ['bank' => $bank, 'q' => $q]) }}" target="_blank" rel="noopener"><i class="fas fa-file-pdf mr-1"></i> Cetak PDF</a>
 </div></div>
 <h2 class="text-center font-weight-bold mb-4">DATA USER KPR NAUFAL GROUP</h2>
-@foreach($groups as $group)
+@forelse($groups as $group)
 <div class="table-responsive mb-4"><table class="table table-bordered rekap-kpr-table"><thead><tr><th colspan="9" class="bank-heading">USER KPR {{ $group }}</th></tr><tr><th style="width:40px">NO</th><th>USER</th><th>BLOK</th><th>BOOKING</th><th>ITJ</th><th>TGL MSK</th><th>KET</th><th>PERUMAHAN</th><th>AKSI</th></tr></thead><tbody>
 @forelse($items->get($group,collect()) as $item)<tr class="{{ $item->tandai_merah ? 'text-danger font-weight-bold' : '' }}">
 <td>{{ $loop->iteration }}</td><td>{{ $item->nama_user }}</td><td>{{ $item->blok ?: '-' }}</td>
@@ -19,7 +19,9 @@
 @if($permissions['edit'] ?? false)<a class="btn btn-warning btn-sm" href="{{ route('rekap-kpr.edit',$item->id) }}">Edit</a>@endif
 @if($permissions['hapus'] ?? false)<form class="d-inline" method="POST" action="{{ route('rekap-kpr.destroy',$item->id) }}" onsubmit="return confirm('Hapus data rekap KPR ini?')">@csrf @method('DELETE')<button class="btn btn-danger btn-sm">Hapus</button></form>@endif
 </td></tr>@empty<tr><td colspan="9" class="text-center text-muted">Belum ada data KPR {{ $group }} sesuai filter.</td></tr>@endforelse
-</tbody></table></div>@endforeach
+</tbody></table></div>@empty
+<p class="text-center text-muted">Belum ada data rekap KPR sesuai filter.</p>
+@endforelse
 </div></div></section></div>
 <style>.rekap-kpr-table th,.rekap-kpr-table td{vertical-align:middle;text-align:center}.rekap-kpr-table .bank-heading{background:#b9dfe8;font-size:20px;padding:14px}.rekap-kpr-table{border-color:#777}.rekap-kpr-table thead th{white-space:nowrap}</style>
 @endsection

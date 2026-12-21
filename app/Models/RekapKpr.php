@@ -12,5 +12,4 @@ class RekapKpr extends Model
 
     protected $casts = ['tandai_merah' => 'boolean'];
 
-    public const BANK = ['BRI', 'BNI', 'MANDIRI', 'BSN'];
 }
