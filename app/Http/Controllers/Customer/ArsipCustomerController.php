@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
+
+
 class ArsipCustomerController extends Controller
 {
     use LogAktivitasTrait;
@@ -89,7 +91,7 @@ class ArsipCustomerController extends Controller
 
         return view('admin.customer.arsip_customer.index', compact('permissions'));
     }
-    
+
     public function destroy($id)
     {
         DB::transaction(function () use ($id) {
