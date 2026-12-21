@@ -57,6 +57,6 @@ class LaporanTukang
     {
         $value = strtoupper(trim($value ?? ''));
         if (in_array($value, ['0.5', '½', 'Â½'], true)) return 0.5;
-        return in_array($value, ['M', 'H'], true) || preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $value) ? 1 : 0;
+        return in_array($value, ['M', 'H', 'R'], true) || preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $value) ? 1 : 0;
     }
 }

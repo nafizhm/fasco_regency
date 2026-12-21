@@ -61,6 +61,26 @@ class TukangAttendanceTest extends TestCase
             ->assertOk()->assertViewHas('report', fn ($r) => $r['grandTotal'] == 150000);
     }
 
+    public function test_ruko_counts_as_full_workday_in_weekly_and_monthly_salary(): void
+    {
+        $payload = $this->payload();
+        $payload['rows'][0]['hari'] = ['r', 'R', 'M', '0.5', 'PL', ''];
+        $payload['rows'][0]['tambahan_gaji'] = 25000;
+        $this->postJson(route('absen-tukang.store'), $payload)->assertOk();
+        $days = json_decode(DB::table('absen_tukang_detail')->where('id_tukang', 1)->value('hari'), true);
+        $this->assertSame(['R', 'R', 'M', '0.5', 'PL', ''], $days);
+        $this->get(route('absen-tukang.index', ['minggu' => '2026-11-09']))->assertOk()
+            ->assertSee('<option value="R">Ruko</option>', false)->assertSee('value="R"', false);
+        foreach (['mingguan', 'bulanan'] as $type) {
+            $this->get(route('laporan-tukang.index', [
+                'jenis' => $type, 'minggu' => '2026-11-09', 'bulan' => '2026-11', 'preview' => 1,
+            ]))->assertOk()->assertViewHas('report', fn ($r) => $r['grandTotal'] == 550000);
+        }
+        $this->get(route('laporan-tukang.index', ['jenis' => 'mingguan', 'minggu' => '2026-11-09', 'preview' => 1]))
+            ->assertOk()->assertSee('R (Ruko)')
+            ->assertViewHas('report', fn ($r) => $r['rows'][0]['cells'][0]['count'] == 3.5);
+    }
+
     public function test_reports_start_with_form_and_weekly_preview_uses_saved_rate_and_bonus(): void
     {
         $this->get(route('laporan-tukang.index'))->assertOk()->assertSee('Tampilkan Preview')->assertDontSee('Cetak PDF');

@@ -184,3 +184,7 @@ Dropdown bank pada filter serta form tambah/edit Rekap KPR hanya mengambil nama 
 SQL mandiri: `database/sql/2026-12-21-sync-rekap-kpr-banks.sql`, juga disalin ke paket kumulatif `database/sql/2026-11-20-session-changes.sql`. Jalankan salah satu query sebelum memakai form baru untuk menambahkan nama bank dari rekap yang belum terdaftar di master. Query melewatkan nama kosong dan membandingkan nama memakai UPPER/TRIM agar tidak menggandakan nama yang berbeda huruf besar/kecil atau spasi tepi. Data rekap dan bank master yang sudah ada tidak diubah/dihapus. Tidak ada perubahan schema. Query disiapkan, belum dijalankan pada database aplikasi/hosting.
 
 Validasi: 5 RekapKprTest lulus (80 assertions), meliputi CRUD dan hak akses, pilihan master, penolakan bank di luar master, kelompok kosong sesuai filter, PDF, serta query sinkronisasi dua kali tanpa duplikasi atau perubahan data rekap pada SQLite in-memory. Eksekusi MySQL/hosting belum diuji.
+
+### 21 Desember 2026 - Absen Tukang Ruko (R)
+
+Pilihan R = Ruko ditambahkan pada Absen Tukang. Input r diterima dan disimpan sebagai R. R dihitung 1 hari masuk pada jumlah masuk dan total gaji di halaman absen serta laporan mingguan/bulanan/cetak. Petunjuk kode dan validasi server diperbarui. Tidak ada perubahan schema atau SQL data karena memakai JSON hari yang sudah tersedia. Validasi: 11 TukangAttendanceTest lulus (128 assertions), termasuk normalisasi R, pembukaan ulang, perhitungan campuran R/M/setengah hari/PL dan tambahan gaji pada laporan mingguan serta bulanan.

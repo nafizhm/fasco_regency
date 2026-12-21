@@ -605,3 +605,6 @@ WHERE r.`bank` IS NOT NULL
       WHERE UPPER(TRIM(b.`nama`)) = UPPER(TRIM(r.`bank`))
   );
 
+
+-- 21 Desember 2026: Absen Tukang menerima R (Ruko), dihitung 1 hari masuk/gaji.
+-- Tidak ada perubahan schema/data SQL; kode disimpan dalam JSON hari yang sudah ada.

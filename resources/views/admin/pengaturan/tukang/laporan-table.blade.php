@@ -22,7 +22,7 @@
     @if($report['type'] === 'bulanan')
         <p class="report-note">Pekan Senin–Sabtu dikelompokkan berdasarkan tanggal Sabtu pada bulan yang dipilih. Total gaji termasuk tambahan gaji.</p>
     @else
-        <p class="report-note">M / H / jam = 1 hari; ½ / 0.5 = setengah hari. Total gaji = jumlah masuk × tarif tersimpan + tambahan gaji.</p>
+        <p class="report-note">M / H / R (Ruko) / jam = 1 hari; ½ / 0.5 = setengah hari. Total gaji = jumlah masuk × tarif tersimpan + tambahan gaji.</p>
     @endif
     <p class="report-note">PL = Proyek Lain, tidak menambah jumlah masuk atau gaji. Berdasarkan absensi yang sudah disimpan. Tanda — berarti data belum disimpan.</p>
     @if($report['type'] === 'bulanan')
