@@ -151,7 +151,8 @@ class PembayaranController extends Controller
         $customer = Customer::with([
             'piutangs.kategori',
             'pemasukans' => function ($q) {
-                $q->where(fn ($query) => $query->whereNull('keterangan')->orWhere('keterangan', 'NOT LIKE', 'Biaya ganti nama%'));
+                $q->tampilDiKwitansi()
+                    ->where(fn ($query) => $query->whereNull('keterangan')->orWhere('keterangan', 'NOT LIKE', 'Biaya ganti nama%'));
             }
         ])->findOrFail($id);
 
